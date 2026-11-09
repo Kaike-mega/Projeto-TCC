@@ -1,0 +1,120 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Login | Plataforma de Eventos</title>
+
+    <link rel="stylesheet" href="{% static 'eventos/css/style.css' %}">
+</head>
+
+<body>
+
+    <main class="pagina-login">
+
+        <section class="painel-apresentacao">
+
+            <div class="logo">
+                <span class="logo-quadrado"></span>
+                <span>ALKG</span>
+            </div>
+
+            <div class="apresentacao">
+                <h1>Conecte pessoas.<br>Crie experiências.</h1>
+
+                <p>
+                    Descubra eventos, compartilhe conhecimento e
+                    transforme encontros em oportunidades.
+                </p>
+            </div>
+
+            <div class="beneficios">
+                <div>✦ Eventos que inspiram</div>
+                <div>✦ Sua jornada em um só lugar</div>
+                <div>✦ Comunidades em movimento</div>
+            </div>
+
+            <footer>
+                PLATAFORMA DE EVENTOS · EXPERIÊNCIAS QUE CONECTAM
+            </footer>
+
+        </section>
+
+        <section class="painel-formulario">
+
+            <div class="cartao-login">
+
+                <h2>Bem-vindo de volta</h2>
+                <p class="subtitulo">Entre para continuar sua experiência.</p>
+
+                <form method="POST">
+
+                    {% csrf_token %}
+
+                    <label class="titulo-perfil">Acessar como</label>
+
+                    <div class="opcoes-perfil">
+
+                        <label class="perfil participante">
+                            <input type="radio" name="perfil" value="PARTICIPANTE">
+                            <span class="circulo"></span>
+                            <strong>Participante</strong>
+                            <small>Descobrir e participar</small>
+                        </label>
+
+                        <label class="perfil organizador">
+                            <input type="radio" name="perfil" value="ORGANIZADOR">
+                            <span class="circulo"></span>
+                            <strong>Organizador</strong>
+                            <small>Gerenciar eventos</small>
+                        </label>
+
+                        <label class="perfil administrador">
+                            <input type="radio" name="perfil" value="ADMINISTRADOR">
+                            <span class="circulo"></span>
+                            <strong>Administrador</strong>
+                            <small>Administrar plataforma</small>
+                        </label>
+
+                    </div>
+
+                    <label for="email">E-mail</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="voce@exemplo.com"
+                        required
+                    >
+
+                    <label for="senha">Senha</label>
+                    <input
+                        type="password"
+                        id="senha"
+                        name="senha"
+                        placeholder="Digite sua senha"
+                        required
+                    >
+
+                    <button type="submit">Entrar</button>
+
+                    <a href="#" class="esqueci-senha">Esqueci minha senha</a>
+
+                    <p class="termos">
+                        Ao entrar, você concorda com os Termos de Uso
+                        e a Política de Privacidade.
+                    </p>
+
+                </form>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+</html>

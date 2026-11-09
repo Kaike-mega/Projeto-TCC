@@ -4,6 +4,8 @@ import requests
 from django.shortcuts import render
 from django.conf import settings
 
+def login(request):
+    return render(request, 'eventos/login.html')
 
 def lista_eventos(request):
     eventos = []
