@@ -52,14 +52,18 @@
 
                 <form method="POST">
 
-                    {% csrf_token %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <p class="mensagem">{{ message }}</p>
+                    {% endfor %}
+                {% endif %}
 
                     <label class="titulo-perfil">Acessar como</label>
 
                     <div class="opcoes-perfil">
 
                         <label class="perfil participante">
-                            <input type="radio" name="perfil" value="PARTICIPANTE">
+                            <input type="radio" name="perfil" value="PARTICIPANTE" required>
                             <span class="circulo"></span>
                             <strong>Participante</strong>
                             <small>Descobrir e participar</small>

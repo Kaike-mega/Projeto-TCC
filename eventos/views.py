@@ -1,73 +1,146 @@
-import os
 import requests
 
-from django.shortcuts import render
 from django.conf import settings
+from django.contrib import messages
+from django.shortcuts import render, redirect
+from django.http import HttpResponse
+
 
 def login(request):
-    return render(request, 'eventos/login.html')
 
-def lista_eventos(request):
-    eventos = []
-    erro = None
+    if request.method == "POST":
 
-    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
-    supabase_key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+        email = request.POST.get("email", "").strip()
+        senha = request.POST.get("senha", "")
+        perfil_escolhido = request.POST.get("perfil", "")
 
-    if not supabase_url or not supabase_key:
-        erro = "Configure a URL e a chave do Supabase no arquivo .env."
-        return render(
-            request,
-            "eventos/lista.html",
-            {"eventos": eventos, "erro": erro},
-        )
+        if not email or not senha or not perfil_escolhido:
+            messages.error(request, "Preencha todos os campos.")
+            return render(request, "eventos/login.html")
 
-    url = f"{supabase_url}/rest/v1/eventos"
+        if perfil_escolhido not in [
+            "PARTICIPANTE",
+            "ORGANIZADOR",
+            "ADMINISTRADOR"
+        ]:
+            messages.error(request, "Perfil inválido.")
+            return render(request, "eventos/login.html")
 
-    headers = {
-        "apikey": supabase_key,
-        "Accept": "application/json",
-    }
+        try:
+            # 1. Autenticar no Supabase Auth
 
-    parametros = {
-        "select": "id,titulo,descricao,local,data_inicio,data_fim",
-        "order": "data_inicio.asc",
-    }
+            resposta = requests.post(
+                f"{settings.SUPABASE_URL}/auth/v1/token",
+                params={"grant_type": "password"},
+                headers={
+                    "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "email": email,
+                    "password": senha
+                },
+                timeout=15
+            )
 
-    try:
-        resposta = requests.get(
-            url,
-            headers=headers,
-            params=parametros,
-            timeout=10,
-        )
+            if resposta.status_code != 200:
+                messages.error(
+                    request,
+                    "E-mail ou senha incorretos."
+                )
+                return render(request, "eventos/login.html")
 
-        resposta.raise_for_status()
-        eventos = resposta.json()
+            dados = resposta.json()
 
-    except requests.exceptions.Timeout:
-        erro = "O Supabase demorou para responder. Tente novamente."
+            usuario_id = dados["user"]["id"]
+            access_token = dados["access_token"]
 
-    except requests.exceptions.ConnectionError:
-        erro = "Não foi possível conectar ao Supabase."
+            # 2. Consultar o papel verdadeiro do usuário
 
-    except requests.exceptions.HTTPError:
-        erro = (
-            "O Supabase recusou a consulta. "
-            "Confira a URL, a chave, a tabela e as permissões RLS."
-        )
+            resposta_papel = requests.get(
+                f"{settings.SUPABASE_URL}/rest/v1/papeis_usuario",
+                headers={
+                    "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization": f"Bearer {access_token}"
+                },
+                params={
+                    "usuario_id": f"eq.{usuario_id}",
+                    "select": "papel"
+                },
+                timeout=15
+            )
 
-    except requests.exceptions.RequestException:
-        erro = "Ocorreu um erro ao consultar a API."
+            if resposta_papel.status_code != 200:
+                messages.error(
+                    request,
+                    "Não foi possível consultar seu perfil."
+                )
+                return render(request, "eventos/login.html")
 
-    except ValueError:
-        erro = "A API retornou uma resposta que não pôde ser interpretada."
+            papeis = resposta_papel.json()
 
-    return render(
-        request,
-        "eventos/lista.html",
-        {
-            "eventos": eventos,
-            "erro": erro,
-        },
+            if not papeis:
+                messages.error(
+                    request,
+                    "Seu usuário ainda não possui um papel cadastrado."
+                )
+                return render(request, "eventos/login.html")
+
+            papel_real = papeis[0]["papel"]
+
+            # 3. Conferir o perfil selecionado
+
+            if perfil_escolhido != papel_real:
+                messages.error(
+                    request,
+                    "O perfil selecionado não corresponde à sua conta."
+                )
+                return render(request, "eventos/login.html")
+
+            # 4. Criar a sessão no Django
+
+            request.session.cycle_key()
+
+            request.session["usuario_id"] = usuario_id
+            request.session["papel"] = papel_real
+            request.session["supabase_access_token"] = access_token
+            request.session["supabase_refresh_token"] = dados.get(
+                "refresh_token"
+            )
+
+            # 5. Encaminhar para uma página temporária
+
+            return redirect("painel")
+
+        except requests.RequestException:
+            messages.error(
+                request,
+                "Não foi possível conectar ao servidor. Tente novamente."
+            )
+
+        except (KeyError, ValueError, TypeError):
+            messages.error(
+                request,
+                "Ocorreu um problema ao processar a autenticação."
+            )
+
+    return render(request, "eventos/login.html")
+
+
+def painel(request):
+
+    papel = request.session.get("papel")
+
+    if not papel:
+        return redirect("login")
+
+    return HttpResponse(
+        f"Login realizado com sucesso! Seu perfil é: {papel}"
     )
+
+
+def logout(request):
+
+    request.session.flush()
+
+    return redirect("login")
