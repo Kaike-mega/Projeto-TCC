@@ -167,10 +167,102 @@ def painel_participante(request):
     if acesso:
         return acesso
 
-    return render(
-        request,
-        "eventos/participante/dashboard.html"
-    )
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    try:
+        # Buscar inscrições do participante
+        resposta_inscricoes = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/inscricoes",
+            headers=headers,
+            params={
+                "select": (
+                    "id,status,presenca_confirmada,inscrito_em,"
+                    "eventos(id,titulo,local,data_inicio,data_fim,status)"
+                ),
+                "participante_id": f"eq.{usuario_id}",
+                "order": "inscrito_em.desc",
+            },
+            timeout=15,
+        )
+
+        if resposta_inscricoes.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar suas inscrições."
+            )
+            return render(
+                request,
+                "eventos/participante/dashboard.html",
+                {"erro_dashboard": True},
+            )
+
+        inscricoes = resposta_inscricoes.json()
+
+        # Buscar certificados não revogados
+        resposta_certificados = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/certificados",
+            headers=headers,
+            params={
+                "select": "id,revogado,inscricoes!inner(participante_id)",
+                "inscricoes.participante_id": f"eq.{usuario_id}",
+                "revogado": "eq.false",
+            },
+            timeout=15,
+        )
+
+        if resposta_certificados.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar seus certificados."
+            )
+            return render(
+                request,
+                "eventos/participante/dashboard.html",
+                {"erro_dashboard": True},
+            )
+
+        certificados = resposta_certificados.json()
+
+        # Calcular informações reais
+        total_eventos = len(inscricoes)
+
+        total_participacoes = sum(
+            1 for inscricao in inscricoes
+            if inscricao["presenca_confirmada"] is True
+        )
+
+        total_certificados = len(certificados)
+
+        contexto = {
+            "total_eventos": total_eventos,
+            "total_participacoes": total_participacoes,
+            "total_certificados": total_certificados,
+            "inscricoes": inscricoes,
+        }
+
+        return render(
+            request,
+            "eventos/participante/dashboard.html",
+            contexto,
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Não foi possível conectar ao Supabase."
+        )
+
+        return render(
+            request,
+            "eventos/participante/dashboard.html",
+            {"erro_dashboard": True},
+        )
 
 
 def painel_organizador(request):

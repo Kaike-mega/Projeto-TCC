@@ -26,18 +26,21 @@
     <div class="cartao-dashboard">
         <div class="cartao-icone azul">▤</div>
         <h3>Meus eventos</h3>
+        <strong>{{ total_eventos|default:0 }}</strong>
         <p>Eventos nos quais você está inscrito.</p>
     </div>
 
     <div class="cartao-dashboard">
         <div class="cartao-icone verde">✓</div>
         <h3>Participações</h3>
+        <strong>{{ total_participacoes|default:0 }}</strong>
         <p>Acompanhe suas participações confirmadas.</p>
     </div>
 
     <div class="cartao-dashboard">
         <div class="cartao-icone roxo">▧</div>
         <h3>Certificados</h3>
+        <strong>{{ total_certificados|default:0 }}</strong>
         <p>Consulte seus certificados disponíveis.</p>
     </div>
 
@@ -48,15 +51,54 @@
     <p>Aqui aparecerão os eventos nos quais você se inscreveu.</p>
 </div>
 
-<div class="cartao-vazio">
-    <div class="icone-vazio">▤</div>
+{% if inscricoes %}
 
-    <h3>Nenhuma inscrição encontrada</h3>
+    <div class="lista-eventos">
 
-    <p>
-        Quando você se inscrever em um evento,
-        as informações aparecerão nesta área.
-    </p>
-</div>
+        {% for inscricao in inscricoes %}
+
+            <div class="cartao-dashboard">
+
+                {% if inscricao.eventos %}
+                    <h3>{{ inscricao.eventos.titulo }}</h3>
+
+                    <p>
+                        Local: {{ inscricao.eventos.local }}
+                    </p>
+
+                    <p>
+                        Status da inscrição: {{ inscricao.status }}
+                    </p>
+
+                    <p>
+                        Presença confirmada:
+                        {% if inscricao.presenca_confirmada %}
+                            Sim
+                        {% else %}
+                            Não
+                        {% endif %}
+                    </p>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+
+        <h3>Nenhuma inscrição encontrada</h3>
+
+        <p>
+            Quando você se inscrever em um evento,
+            as informações aparecerão nesta área.
+        </p>
+
+    </div>
+
+{% endif %}
 
 {% endblock %}
