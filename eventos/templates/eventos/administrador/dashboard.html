@@ -1,16 +1,106 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Painel Administrativo</title>
-</head>
-<body>
+{% extends 'eventos/base.html' %}
 
-    <h1>Painel Administrativo</h1>
+{% block title %}Dashboard | Administrador{% endblock %}
 
-    <p>Bem-vindo à administração da plataforma!</p>
+{% block page_title %}Dashboard{% endblock %}
 
-    <a href="{% url 'logout' %}">Sair</a>
+{% block content %}
 
-</body>
-</html>
+<div class="boas-vindas">
+    <div>
+        <h2>Bem-vindo à administração!</h2>
+        <p>
+            Acompanhe os usuários e os eventos cadastrados na plataforma.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Visão geral</h2>
+    <p>Resumo geral da plataforma de eventos.</p>
+</div>
+
+<div class="grade-cartoes">
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">♙</div>
+        <h3>Total de usuários</h3>
+        <strong>{{ total_usuarios|default:0 }}</strong>
+        <p>Usuários cadastrados na plataforma.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone verde">♙</div>
+        <h3>Participantes</h3>
+        <strong>{{ total_participantes|default:0 }}</strong>
+        <p>Usuários com acesso de participante.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone roxo">♙</div>
+        <h3>Organizadores</h3>
+        <strong>{{ total_organizadores|default:0 }}</strong>
+        <p>Usuários com acesso de organizador.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">▤</div>
+        <h3>Eventos</h3>
+        <strong>{{ total_eventos|default:0 }}</strong>
+        <p>Total de eventos cadastrados.</p>
+    </div>
+
+</div>
+
+<div class="titulo-secao">
+    <h2>Eventos da plataforma</h2>
+    <p>Confira os eventos cadastrados por todos os organizadores.</p>
+</div>
+
+{% if eventos %}
+
+    <div class="lista-eventos">
+
+        {% for evento in eventos %}
+
+            <div class="cartao-dashboard">
+
+                <h3>{{ evento.titulo }}</h3>
+
+                <p>
+                    Local: {{ evento.local|default:"Não informado" }}
+                </p>
+
+                <p>
+                    Data de início:
+                    {{ evento.data_inicio|date:"d/m/Y H:i" }}
+                </p>
+
+                <p>
+                    Status: {{ evento.status }}
+                </p>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+
+        <div class="icone-vazio">▤</div>
+
+        <h3>Nenhum evento cadastrado</h3>
+
+        <p>
+            Quando os organizadores cadastrarem eventos,
+            eles aparecerão nesta área.
+        </p>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

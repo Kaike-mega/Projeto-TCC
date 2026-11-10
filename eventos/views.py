@@ -347,22 +347,149 @@ def painel_organizador(request):
             "eventos/organizador/dashboard.html"
         )
 
-
 def painel_administrador(request):
-
     acesso = verificar_acesso(request, "ADMINISTRADOR")
 
     if acesso:
         return acesso
 
-    return render(
-        request,
-        "eventos/administrador/dashboard.html"
-    )
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    try:
+        resposta_papeis = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/papeis_usuario",
+            headers=headers,
+            params={
+                "select": "usuario_id,papel",
+            },
+            timeout=15
+        )
+
+        resposta_eventos = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/eventos",
+            headers=headers,
+            params={
+                "select": "id,titulo,local,data_inicio,status",
+                "order": "criado_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta_papeis.status_code != 200 or resposta_eventos.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar os dados administrativos."
+            )
+            return render(
+                request,
+                "eventos/administrador/dashboard.html"
+            )
+
+        papeis = resposta_papeis.json()
+        eventos = resposta_eventos.json()
+
+        total_usuarios = len(papeis)
+
+        total_participantes = sum(
+            1 for usuario in papeis
+            if usuario["papel"] == "PARTICIPANTE"
+        )
+
+        total_organizadores = sum(
+            1 for usuario in papeis
+            if usuario["papel"] == "ORGANIZADOR"
+        )
+
+        total_administradores = sum(
+            1 for usuario in papeis
+            if usuario["papel"] == "ADMINISTRADOR"
+        )
+
+        total_eventos = len(eventos)
+
+        contexto = {
+            "total_usuarios": total_usuarios,
+            "total_participantes": total_participantes,
+            "total_organizadores": total_organizadores,
+            "total_administradores": total_administradores,
+            "total_eventos": total_eventos,
+            "eventos": eventos,
+        }
+
+        return render(
+            request,
+            "eventos/administrador/dashboard.html",
+            contexto
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Erro ao conectar com o Supabase."
+        )
+
+        return render(
+            request,
+            "eventos/administrador/dashboard.html"
+        )
+
+def gerenciar_usuarios(request):
+    acesso = verificar_acesso(request, "ADMINISTRADOR")
+
+    if acesso:
+        return acesso
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    try:
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/papeis_usuario",
+            headers=headers,
+            params={
+                "select": "usuario_id,papel,atualizado_em",
+                "order": "atualizado_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar os usuários."
+            )
+            usuarios = []
+        else:
+            usuarios = resposta.json()
+
+        return render(
+            request,
+            "eventos/administrador/usuarios.html",
+            {"usuarios": usuarios}
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Erro ao conectar com o Supabase."
+        )
+
+        return render(
+            request,
+            "eventos/administrador/usuarios.html",
+            {"usuarios": []}
+        )
 
 
 def logout(request):
-
     request.session.flush()
-
     return redirect("login")

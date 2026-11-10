@@ -24,5 +24,11 @@ urlpatterns = [
         name="painel_administrador"
     ),
 
+    path(
+        "administrador/usuarios/",
+        views.gerenciar_usuarios,
+        name="gerenciar_usuarios"
+    ),
+
     path("logout/", views.logout, name="logout"),
 ]
