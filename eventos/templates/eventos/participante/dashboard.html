@@ -1,16 +1,62 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Painel do Participante</title>
-</head>
-<body>
+{% extends 'eventos/base.html' %}
 
-    <h1>Painel do Participante</h1>
+{% block title %}Dashboard | Participante{% endblock %}
 
-    <p>Bem-vindo à Plataforma de Eventos!</p>
+{% block page_title %}Dashboard{% endblock %}
 
-    <a href="{% url 'logout' %}">Sair</a>
+{% block content %}
 
-</body>
-</html>
+<div class="boas-vindas">
+    <div>
+        <h2>Bem-vindo à sua área de eventos!</h2>
+        <p>
+            Acompanhe suas inscrições e descubra novas oportunidades
+            acadêmicas.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Visão geral</h2>
+    <p>Resumo da sua participação na plataforma.</p>
+</div>
+
+<div class="grade-cartoes">
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">▤</div>
+        <h3>Meus eventos</h3>
+        <p>Eventos nos quais você está inscrito.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone verde">✓</div>
+        <h3>Participações</h3>
+        <p>Acompanhe suas participações confirmadas.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone roxo">▧</div>
+        <h3>Certificados</h3>
+        <p>Consulte seus certificados disponíveis.</p>
+    </div>
+
+</div>
+
+<div class="titulo-secao">
+    <h2>Meus eventos</h2>
+    <p>Aqui aparecerão os eventos nos quais você se inscreveu.</p>
+</div>
+
+<div class="cartao-vazio">
+    <div class="icone-vazio">▤</div>
+
+    <h3>Nenhuma inscrição encontrada</h3>
+
+    <p>
+        Quando você se inscrever em um evento,
+        as informações aparecerão nesta área.
+    </p>
+</div>
+
+{% endblock %}
