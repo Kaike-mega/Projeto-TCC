@@ -266,16 +266,86 @@ def painel_participante(request):
 
 
 def painel_organizador(request):
-
     acesso = verificar_acesso(request, "ORGANIZADOR")
 
     if acesso:
         return acesso
 
-    return render(
-        request,
-        "eventos/organizador/dashboard.html"
-    )
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    try:
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/eventos",
+            headers=headers,
+            params={
+                "select": "id,titulo,descricao,local,data_inicio,data_fim,status,limite_vagas,inscricoes(id,status,presenca_confirmada)",
+                "organizador_id": f"eq.{usuario_id}",
+                "order": "criado_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar seus eventos."
+            )
+            return render(
+                request,
+                "eventos/organizador/dashboard.html"
+            )
+
+        eventos = resposta.json()
+
+        total_eventos = len(eventos)
+
+        total_publicados = sum(
+            1 for evento in eventos
+            if evento["status"] == "PUBLICADO"
+        )
+
+        total_inscricoes = sum(
+            len(evento.get("inscricoes") or [])
+            for evento in eventos
+        )
+
+        total_participacoes = sum(
+            1
+            for evento in eventos
+            for inscricao in (evento.get("inscricoes") or [])
+            if inscricao["presenca_confirmada"] is True
+        )
+
+        contexto = {
+            "eventos": eventos,
+            "total_eventos": total_eventos,
+            "total_publicados": total_publicados,
+            "total_inscricoes": total_inscricoes,
+            "total_participacoes": total_participacoes,
+        }
+
+        return render(
+            request,
+            "eventos/organizador/dashboard.html",
+            contexto
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Erro ao conectar com o Supabase."
+        )
+
+        return render(
+            request,
+            "eventos/organizador/dashboard.html"
+        )
 
 
 def painel_administrador(request):
