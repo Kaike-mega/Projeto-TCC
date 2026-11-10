@@ -52,6 +52,8 @@
 
                 <form method="POST">
 
+                {% csrf_token %}
+
                 {% if messages %}
                     {% for message in messages %}
                         <p class="mensagem">{{ message }}</p>

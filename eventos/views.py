@@ -131,11 +131,71 @@ def painel(request):
 
     papel = request.session.get("papel")
 
-    if not papel:
+    paineis = {
+        "PARTICIPANTE": "painel_participante",
+        "ORGANIZADOR": "painel_organizador",
+        "ADMINISTRADOR": "painel_administrador",
+    }
+
+    if not request.session.get("usuario_id"):
         return redirect("login")
 
-    return HttpResponse(
-        f"Login realizado com sucesso! Seu perfil é: {papel}"
+    destino = paineis.get(papel)
+
+    if not destino:
+        request.session.flush()
+        return redirect("login")
+
+    return redirect(destino)
+
+
+def verificar_acesso(request, papel_necessario):
+
+    if not request.session.get("usuario_id"):
+        return redirect("login")
+
+    if request.session.get("papel") != papel_necessario:
+        return redirect("painel")
+
+    return None
+
+
+def painel_participante(request):
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    return render(
+        request,
+        "eventos/participante/dashboard.html"
+    )
+
+
+def painel_organizador(request):
+
+    acesso = verificar_acesso(request, "ORGANIZADOR")
+
+    if acesso:
+        return acesso
+
+    return render(
+        request,
+        "eventos/organizador/dashboard.html"
+    )
+
+
+def painel_administrador(request):
+
+    acesso = verificar_acesso(request, "ADMINISTRADOR")
+
+    if acesso:
+        return acesso
+
+    return render(
+        request,
+        "eventos/administrador/dashboard.html"
     )
 
 
