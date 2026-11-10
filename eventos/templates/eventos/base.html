@@ -14,68 +14,96 @@
 <body>
 
     <div class="estrutura-dashboard">
-
+        
         <aside class="menu-lateral">
 
-            <div class="logo">
-                <span class="logo-quadrado"></span>
-                <span>ALKG</span>
-            </div>
+    <div class="logo">
+        <span class="logo-quadrado"></span>
+        <span>ALKG</span>
+    </div>
 
-            <div class="menu-identificacao">
-                <span>ÁREA DO PARTICIPANTE</span>
-            </div>
+    {% if request.session.papel == "PARTICIPANTE" %}
 
-            <nav class="navegacao">
+        <div class="menu-identificacao">
+            <span>ÁREA DO PARTICIPANTE</span>
+        </div>
 
-                <a href="{% url 'painel_participante' %}"
-                   class="item-menu ativo">
-                    <span>▦</span>
-                    Dashboard
-                </a>
+        <nav class="navegacao">
 
-                <span class="item-menu">
-                    <span>▤</span>
-                    Meus Eventos
-                </span>
+            <a href="{% url 'painel_participante' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
 
-                <span class="item-menu">
-                    <span>▧</span>
-                    Certificados
-                </span>
+            <span class="item-menu"><span>▤</span>Meus Eventos</span>
+            <span class="item-menu"><span>▧</span>Certificados</span>
+            <span class="item-menu"><span>☆</span>Avaliações</span>
+            <span class="item-menu"><span>▣</span>Galeria</span>
 
-                <span class="item-menu">
-                    <span>☆</span>
-                    Avaliações
-                </span>
+            <div class="separador-menu"></div>
 
-                <span class="item-menu">
-                    <span>▣</span>
-                    Galeria
-                </span>
+            <span class="item-menu"><span>♙</span>Meu Perfil</span>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
 
-                <div class="separador-menu"></div>
+        </nav>
 
-                <span class="item-menu">
-                    <span>♙</span>
-                    Meu Perfil
-                </span>
+    {% elif request.session.papel == "ORGANIZADOR" %}
 
-                <span class="item-menu">
-                    <span>⚙</span>
-                    Configurações
-                </span>
+        <div class="menu-identificacao">
+            <span>ÁREA DO ORGANIZADOR</span>
+        </div>
 
-            </nav>
+        <nav class="navegacao">
 
-            <div class="menu-rodape">
-                <a href="{% url 'logout' %}" class="item-menu">
-                    <span>↪</span>
-                    Sair da conta
-                </a>
-            </div>
+            <a href="{% url 'painel_organizador' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
 
-        </aside>
+            <span class="item-menu"><span>▤</span>Meus Eventos</span>
+            <span class="item-menu"><span>♙</span>Inscrições</span>
+            <span class="item-menu"><span>▧</span>Certificados</span>
+
+            <div class="separador-menu"></div>
+
+            <span class="item-menu"><span>♙</span>Meu Perfil</span>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
+
+        </nav>
+
+    {% elif request.session.papel == "ADMINISTRADOR" %}
+
+        <div class="menu-identificacao">
+            <span>ÁREA ADMINISTRATIVA</span>
+        </div>
+
+        <nav class="navegacao">
+
+            <a href="{% url 'painel_administrador' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
+
+            <a href="{% url 'gerenciar_usuarios' %}" class="item-menu">
+                <span>♙</span>
+                Gerenciar usuários
+            </a>
+
+            <span class="item-menu"><span>▤</span>Eventos</span>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
+
+        </nav>
+
+    {% endif %}
+
+    <div class="menu-rodape">
+        <a href="{% url 'logout' %}" class="item-menu">
+            <span>↪</span>
+            Sair da conta
+        </a>
+    </div>
+
+</aside>
 
         <main class="conteudo-principal">
 

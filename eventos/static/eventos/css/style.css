@@ -536,3 +536,43 @@ a.item-menu {
         padding: 20px;
     }
 }
+
+/* Tabela de gerenciamento de usuários */
+
+.tabela-responsiva {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.tabela-usuarios {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.tabela-usuarios th,
+.tabela-usuarios td {
+    padding: 16px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.tabela-usuarios th {
+    color: #475569;
+    background-color: #f8fafc;
+    font-size: 14px;
+}
+
+.tabela-usuarios td {
+    color: #334155;
+    font-size: 14px;
+}
+
+.papel-usuario {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background-color: #e8efff;
+    color: #1f3d94;
+    font-size: 12px;
+    font-weight: bold;
+}

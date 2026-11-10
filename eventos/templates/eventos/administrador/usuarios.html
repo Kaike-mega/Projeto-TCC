@@ -1,0 +1,81 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Usuários | Administrador{% endblock %}
+
+{% block page_title %}Gerenciamento de usuários{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div>
+        <h2>Gerenciar usuários</h2>
+        <p>
+            Consulte os usuários cadastrados e seus níveis de acesso.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Usuários cadastrados</h2>
+    <p>Lista de usuários e seus respectivos papéis na plataforma.</p>
+</div>
+
+<div class="cartao-dashboard">
+
+    {% if usuarios %}
+
+        <div class="tabela-responsiva">
+
+            <table class="tabela-usuarios">
+
+                <thead>
+                    <tr>
+                        <th>Identificação</th>
+                        <th>Nível de acesso</th>
+                        <th>Última atualização</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for usuario in usuarios %}
+
+                        <tr>
+                            <td>{{ usuario.usuario_id }}</td>
+
+                            <td>
+                                <span class="papel-usuario">
+                                    {{ usuario.papel }}
+                                </span>
+                            </td>
+
+                            <td>
+                                {{ usuario.atualizado_em|date:"d/m/Y H:i" }}
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <div class="cartao-vazio">
+            <div class="icone-vazio">♙</div>
+
+            <h3>Nenhum usuário encontrado</h3>
+
+            <p>
+                Os usuários cadastrados aparecerão nesta área.
+            </p>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
