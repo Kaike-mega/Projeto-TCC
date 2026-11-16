@@ -5,6 +5,12 @@ from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.utils import timezone
+<<<<<<< HEAD
+=======
+from io import BytesIO
+from PIL import Image
+
+>>>>>>> adc4cc3 (adicionando outras)
 
 
 def login(request):
@@ -594,3 +600,60 @@ def cadastro(request):
 
     return render(request, "eventos/cadastro.html")
 
+def meu_perfil(request):
+    papel = request.session.get("papel")
+
+    if papel not in ["PARTICIPANTE", "ORGANIZADOR", "ADMINISTRADOR"]:
+        return redirect("login")
+
+    acesso = verificar_acesso(request, papel)
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_perfis = f"{settings.SUPABASE_URL}/rest/v1/perfis"
+
+    try:
+        # Buscar os dados atuais do perfil.
+        resposta = requests.get(
+            url_perfis,
+            headers=headers,
+            params={
+                "select": "id,nome_completo,email,foto_url",
+                "id": f"eq.{usuario_id}",
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code != 200:
+            messages.error(request, "Não foi possível carregar seu perfil.")
+            perfil = {}
+        else:
+            dados = resposta.json()
+            perfil = dados[0] if dados else {}
+
+        if not perfil:
+            messages.error(request, "Perfil não encontrado.")
+            return render(
+                request,
+                "eventos/perfil.html",
+                {"perfil": perfil},
+            )
+    except requests.RequestException:
+        messages.error(request, "Não foi possível conectar ao Supabase.")
+        perfil = {}
+
+    return render(
+        request,
+        "eventos/perfil.html",
+        {"perfil": perfil},
+    )
