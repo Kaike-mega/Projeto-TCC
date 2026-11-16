@@ -1,3 +1,4 @@
+
 {% extends 'eventos/base.html' %}
 
 {% block title %}Usuários | Administrador{% endblock %}
@@ -10,15 +11,23 @@
     <div>
         <h2>Gerenciar usuários</h2>
         <p>
-            Consulte os usuários cadastrados e seus níveis de acesso.
+            Consulte os usuários cadastrados e altere seus níveis de acesso.
         </p>
     </div>
 </div>
 
 <div class="titulo-secao">
     <h2>Usuários cadastrados</h2>
-    <p>Lista de usuários e seus respectivos papéis na plataforma.</p>
+    <p>Gerencie os papéis de acesso da plataforma.</p>
 </div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
 
 <div class="cartao-dashboard">
 
@@ -30,9 +39,9 @@
 
                 <thead>
                     <tr>
-                        <th>Identificação</th>
-                        <th>Nível de acesso</th>
-                        <th>Última atualização</th>
+                        <th>E-mail do usuário</th>
+                        <th>Nível atual</th>
+                        <th>Alterar acesso</th>
                     </tr>
                 </thead>
 
@@ -41,7 +50,7 @@
                     {% for usuario in usuarios %}
 
                         <tr>
-                            <td>{{ usuario.usuario_id }}</td>
+                            <td>{{ usuario.email|default:"E-mail não disponível" }}</td>
 
                             <td>
                                 <span class="papel-usuario">
@@ -50,7 +59,51 @@
                             </td>
 
                             <td>
-                                {{ usuario.atualizado_em|date:"d/m/Y H:i" }}
+
+                                {% if usuario.papel == "ADMINISTRADOR" %}
+
+                                    <span>Administrador protegido</span>
+
+                                {% else %}
+
+                                    <form method="POST"
+                                          action="{% url 'gerenciar_usuarios' %}"
+                                          class="form-papel">
+
+                                        {% csrf_token %}
+
+                                        <input
+                                            type="hidden"
+                                            name="usuario_id"
+                                            value="{{ usuario.usuario_id }}"
+                                        >
+
+                                        <select name="papel" required>
+
+                                            <option
+                                                value="PARTICIPANTE"
+                                                {% if usuario.papel == "PARTICIPANTE" %}selected{% endif %}
+                                            >
+                                                Participante
+                                            </option>
+
+                                            <option
+                                                value="ORGANIZADOR"
+                                                {% if usuario.papel == "ORGANIZADOR" %}selected{% endif %}
+                                            >
+                                                Organizador
+                                            </option>
+
+                                        </select>
+
+                                        <button type="submit">
+                                            Salvar alteração
+                                        </button>
+
+                                    </form>
+
+                                {% endif %}
+
                             </td>
                         </tr>
 

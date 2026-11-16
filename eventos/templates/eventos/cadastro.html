@@ -1,0 +1,75 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Cadastro | ALKG{% endblock %}
+
+{% block page_title %}Criar conta{% endblock %}
+
+{% block content %}
+
+<div class="titulo-secao">
+    <h2>Cadastro de usuário</h2>
+    <p>Preencha os dados para criar sua conta na plataforma.</p>
+</div>
+
+<div class="cartao-dashboard">
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mensagem-sistema">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="campo-formulario">
+            <label for="nome">Nome completo</label>
+            <input
+                type="text"
+                id="nome"
+                name="nome"
+                placeholder="Digite seu nome"
+                required
+            >
+        </div>
+
+        <div class="campo-formulario">
+            <label for="email">E-mail</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Digite seu e-mail"
+                required
+            >
+        </div>
+
+        <div class="campo-formulario">
+            <label for="senha">Senha</label>
+            <input
+                type="password"
+                id="senha"
+                name="senha"
+                placeholder="Crie uma senha com pelo menos 8 caracteres"
+                minlength="8"
+                required
+            >
+        </div>
+
+        <button type="submit" class="botao-cadastro">
+            Criar conta
+        </button>
+
+    </form>
+
+    <p>
+        Já possui uma conta?
+        <a href="{% url 'login' %}">Faça login</a>
+    </p>
+
+</div>
+
+{% endblock %}

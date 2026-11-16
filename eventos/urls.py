@@ -31,4 +31,6 @@ urlpatterns = [
     ),
 
     path("logout/", views.logout, name="logout"),
+
+    path("cadastro/", views.cadastro, name="cadastro"),
 ]

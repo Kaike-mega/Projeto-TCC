@@ -449,8 +449,50 @@ def gerenciar_usuarios(request):
     headers = {
         "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
         "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
     }
 
+    # Alterar o papel de um usuário
+    if request.method == "POST":
+
+        usuario_id = request.POST.get("usuario_id")
+        novo_papel = request.POST.get("papel")
+
+        if novo_papel not in ["PARTICIPANTE", "ORGANIZADOR"]:
+            messages.error(request, "Nível de acesso inválido.")
+            return redirect("gerenciar_usuarios")
+
+        try:
+            resposta = requests.post(
+                f"{settings.SUPABASE_URL}/rest/v1/rpc/alterar_papel_usuario",
+                headers=headers,
+                json={
+                    "p_usuario_id": usuario_id,
+                    "p_novo_papel": novo_papel,
+                },
+                timeout=15
+            )
+
+            if resposta.status_code in [200, 204]:
+                messages.success(
+                    request,
+                    "Nível de acesso atualizado com sucesso."
+                )
+            else:
+                messages.error(
+                    request,
+                    "Não foi possível alterar o nível de acesso."
+                )
+
+        except requests.RequestException:
+            messages.error(
+                request,
+                "Erro ao conectar com o Supabase."
+            )
+
+        return redirect("gerenciar_usuarios")
+
+    # Consultar os usuários
     try:
         resposta = requests.get(
             f"{settings.SUPABASE_URL}/rest/v1/papeis_usuario",
@@ -463,10 +505,7 @@ def gerenciar_usuarios(request):
         )
 
         if resposta.status_code != 200:
-            messages.error(
-                request,
-                "Não foi possível carregar os usuários."
-            )
+            messages.error(request, "Não foi possível carregar os usuários.")
             usuarios = []
         else:
             usuarios = resposta.json()
@@ -478,18 +517,79 @@ def gerenciar_usuarios(request):
         )
 
     except requests.RequestException:
-        messages.error(
-            request,
-            "Erro ao conectar com o Supabase."
-        )
+        messages.error(request, "Erro ao conectar com o Supabase.")
 
         return render(
             request,
             "eventos/administrador/usuarios.html",
             {"usuarios": []}
         )
-
-
+    
 def logout(request):
     request.session.flush()
     return redirect("login")
+
+def cadastro(request):
+
+    if request.method == "POST":
+
+        nome = request.POST.get("nome", "").strip()
+        email = request.POST.get("email", "").strip()
+        senha = request.POST.get("senha", "")
+
+        if not nome or not email or not senha:
+            messages.error(request, "Preencha todos os campos.")
+            return render(request, "eventos/cadastro.html")
+
+        if len(senha) < 8:
+            messages.error(
+                request,
+                "A senha deve ter pelo menos 8 caracteres."
+            )
+            return render(request, "eventos/cadastro.html")
+
+        headers = {
+            "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+            "Content-Type": "application/json",
+        }
+
+        try:
+            resposta = requests.post(
+                f"{settings.SUPABASE_URL}/auth/v1/signup",
+                headers=headers,
+                json={
+                    "email": email,
+                    "password": senha,
+                    "data": {
+                        "nome": nome
+                    }
+                },
+                timeout=15
+            )
+
+            if resposta.status_code in [200, 201]:
+                messages.success(
+                    request,
+                    "Cadastro realizado! Verifique seu e-mail para confirmar a conta, se solicitado."
+                )
+                return redirect("login")
+
+            dados_erro = resposta.json()
+            mensagem = dados_erro.get(
+                "msg",
+                dados_erro.get(
+                    "message",
+                    "Não foi possível realizar o cadastro."
+                )
+            )
+
+            messages.error(request, mensagem)
+
+        except requests.RequestException:
+            messages.error(
+                request,
+                "Não foi possível conectar ao Supabase."
+            )
+
+    return render(request, "eventos/cadastro.html")
+
