@@ -29,30 +29,29 @@
 
         <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
-<div class="campo-formulario">
-    <label for="foto">Foto de perfil</label>
 
-    <input
-        type="file"
-        id="foto"
-        name="foto"
-        accept=".jpg,.jpeg,.png,.webp"
-    >
+            {% if perfil.foto_url %}
+                <div class="foto-perfil">
+                    <img
+                        src="{{ perfil.foto_url }}"
+                        alt="Foto de perfil"
+                        width="120"
+                        height="120"
+                        style="object-fit: cover; border-radius: 50%;"
+                    >
+                </div>
+            {% endif %}
 
-    <small>Formatos aceitos: JPG, PNG e WEBP. Limite: 5 MB.</small>
-</div>
-
-{% if perfil.foto_url %}
-    <div class="foto-perfil">
-        <img
-            src="{{ perfil.foto_url }}"
-            alt="Foto de perfil"
-            width="120"
-            height="120"
-            style="object-fit: cover; border-radius: 50%;"
-        >
-    </div>
-{% endif %}
+            <div class="campo-formulario">
+                <label for="foto">Foto de perfil</label>
+                <input
+                    type="file"
+                    id="foto"
+                    name="foto"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
+                <small>Formatos aceitos: JPG, PNG e WEBP. Limite: 5 MB.</small>
+            </div>
 
             <div class="campo-formulario">
                 <label for="nome">Nome completo</label>
@@ -60,7 +59,7 @@
                     type="text"
                     id="nome"
                     name="nome"
-                    value="{{ perfil.nome }}"
+                    value="{{ perfil.nome_completo|default:'' }}"
                     required
                 >
             </div>
@@ -70,10 +69,10 @@
                 <input
                     type="email"
                     id="email"
-                    name="email"
-                    value="{{ perfil.email }}"
-                    required
+                    value="{{ perfil.email|default:'' }}"
+                    disabled
                 >
+                <small>O e-mail é o seu login e não pode ser alterado aqui.</small>
             </div>
 
             <button type="submit" class="botao-salvar">Salvar alterações</button>

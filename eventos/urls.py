@@ -1,3 +1,4 @@
+
 from django.urls import path
 from . import views
 
@@ -10,6 +11,12 @@ urlpatterns = [
         "participante/",
         views.painel_participante,
         name="painel_participante"
+    ),
+
+    path(
+        "participante/inscrever/",
+        views.inscrever_evento,
+        name="inscrever_evento"
     ),
 
     path(
@@ -33,4 +40,6 @@ urlpatterns = [
     path("logout/", views.logout, name="logout"),
 
     path("cadastro/", views.cadastro, name="cadastro"),
+
+    path("perfil/", views.meu_perfil, name="meu_perfil"),
 ]

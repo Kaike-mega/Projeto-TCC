@@ -5,13 +5,7 @@ from django.contrib import messages
 from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.utils import timezone
-<<<<<<< HEAD
-=======
-from io import BytesIO
-from PIL import Image
-
->>>>>>> adc4cc3 (adicionando outras)
-
+from datetime import datetime
 
 def login(request):
 
@@ -167,6 +161,95 @@ def verificar_acesso(request, papel_necessario):
     return None
 
 
+
+def inscrever_evento(request):
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    if request.method != "POST":
+        return redirect("painel_participante")
+
+    evento_id = request.POST.get("evento_id", "").strip()
+
+    if not evento_id.isdigit():
+        messages.error(request, "Evento inválido.")
+        return redirect("painel_participante")
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+
+    try:
+        # Conferir se o evento existe e está publicado.
+        resposta_evento = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/eventos",
+            headers=headers,
+            params={
+                "select": "id",
+                "id": f"eq.{evento_id}",
+                "status": "eq.PUBLICADO",
+            },
+            timeout=15,
+        )
+
+        if resposta_evento.status_code != 200:
+            messages.error(request, "Não foi possível verificar o evento.")
+            return redirect("painel_participante")
+
+        if not resposta_evento.json():
+            messages.error(
+                request,
+                "Este evento não está disponível para inscrição."
+            )
+            return redirect("painel_participante")
+
+        # Criar a inscrição.
+        resposta = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/inscricoes",
+            headers=headers,
+            json={
+                "evento_id": int(evento_id),
+                "participante_id": usuario_id,
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code in [200, 201, 204]:
+            messages.success(
+                request,
+                "Inscrição realizada com sucesso!"
+            )
+
+        elif resposta.status_code == 409:
+            messages.warning(
+                request,
+                "Você já possui uma inscrição neste evento."
+            )
+
+        else:
+            messages.error(
+                request,
+                "Não foi possível realizar sua inscrição. "
+                "Verifique as permissões e tente novamente."
+            )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Não foi possível conectar ao Supabase."
+        )
+
+    return redirect("painel_participante")
+
+
 def painel_participante(request):
 
     acesso = verificar_acesso(request, "PARTICIPANTE")
@@ -183,13 +266,13 @@ def painel_participante(request):
     }
 
     try:
-        # Buscar inscrições do participante
+        # 1. Buscar inscrições do participante.
         resposta_inscricoes = requests.get(
             f"{settings.SUPABASE_URL}/rest/v1/inscricoes",
             headers=headers,
             params={
                 "select": (
-                    "id,status,presenca_confirmada,inscrito_em,"
+                    "id,evento_id,status,presenca_confirmada,inscrito_em,"
                     "eventos(id,titulo,local,data_inicio,data_fim,status)"
                 ),
                 "participante_id": f"eq.{usuario_id}",
@@ -211,7 +294,59 @@ def painel_participante(request):
 
         inscricoes = resposta_inscricoes.json()
 
-        # Buscar certificados não revogados
+        # Identificar os eventos em que o participante já está inscrito.
+        eventos_inscritos = {
+            inscricao["evento_id"]
+            for inscricao in inscricoes
+        }
+
+        # 2. Buscar eventos publicados.
+        resposta_eventos = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/eventos",
+            headers=headers,
+            params={
+                "select": (
+                    "id,titulo,descricao,local,data_inicio,data_fim,"
+                    "tipo,limite_vagas,imagem_capa_url,status"
+                ),
+                "status": "eq.PUBLICADO",
+                "order": "data_inicio.asc",
+            },
+            timeout=15,
+        )
+
+        if resposta_eventos.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar os eventos disponíveis."
+            )
+            return render(
+                request,
+                "eventos/participante/dashboard.html",
+                {"erro_dashboard": True},
+            )
+
+        eventos_disponiveis = resposta_eventos.json()
+
+        # Marcar os eventos já inscritos e formatar as datas.
+        for evento in eventos_disponiveis:
+            evento["ja_inscrito"] = evento["id"] in eventos_inscritos
+
+            data_inicio = evento.get("data_inicio")
+
+            if data_inicio:
+                data = datetime.fromisoformat(
+                    data_inicio.replace("Z", "+00:00")
+                )
+
+                if timezone.is_aware(data):
+                    data = timezone.localtime(data)
+
+                evento["data_inicio_formatada"] = data.strftime(
+                    "%d/%m/%Y às %H:%M"
+                )
+
+        # 3. Buscar certificados não revogados.
         resposta_certificados = requests.get(
             f"{settings.SUPABASE_URL}/rest/v1/certificados",
             headers=headers,
@@ -236,7 +371,7 @@ def painel_participante(request):
 
         certificados = resposta_certificados.json()
 
-        # Calcular informações reais
+        # 4. Calcular informações reais.
         total_eventos = len(inscricoes)
 
         total_participacoes = sum(
@@ -251,6 +386,7 @@ def painel_participante(request):
             "total_participacoes": total_participacoes,
             "total_certificados": total_certificados,
             "inscricoes": inscricoes,
+            "eventos_disponiveis": eventos_disponiveis,
         }
 
         return render(
@@ -270,6 +406,19 @@ def painel_participante(request):
             "eventos/participante/dashboard.html",
             {"erro_dashboard": True},
         )
+
+    except (ValueError, TypeError):
+        messages.error(
+            request,
+            "Ocorreu um problema ao processar os dados dos eventos."
+        )
+
+        return render(
+            request,
+            "eventos/participante/dashboard.html",
+            {"erro_dashboard": True},
+        )
+
 
 
 def painel_organizador(request):
@@ -622,8 +771,78 @@ def meu_perfil(request):
 
     url_perfis = f"{settings.SUPABASE_URL}/rest/v1/perfis"
 
+    # Salvar alterações
+    if request.method == "POST":
+
+        nome = request.POST.get("nome", "").strip()
+        foto = request.FILES.get("foto")
+
+        if not nome:
+            messages.error(request, "Informe seu nome completo.")
+            return redirect("meu_perfil")
+
+        dados = {
+            "nome_completo": nome,
+            "atualizado_em": timezone.now().isoformat(),
+        }
+
+        try:
+            if foto:
+                conteudo = preparar_foto_perfil(foto)
+                dados["foto_url"] = enviar_foto_perfil(
+                    usuario_id,
+                    access_token,
+                    conteudo,
+                )
+
+            resposta = requests.patch(
+                url_perfis,
+                headers={**headers, "Prefer": "return=representation"},
+                params={"id": f"eq.{usuario_id}"},
+                json=dados,
+                timeout=15,
+            )
+
+            if resposta.status_code == 401:
+                request.session.flush()
+                messages.error(
+                    request,
+                    "Sua sessão expirou. Entre novamente."
+                )
+                return redirect("login")
+
+            # Com RLS, uma atualização bloqueada volta como lista vazia.
+            if resposta.status_code == 200 and resposta.json():
+                messages.success(request, "Perfil atualizado com sucesso.")
+            else:
+                messages.error(
+                    request,
+                    "Não foi possível atualizar seu perfil."
+                )
+
+        except FotoInvalida as erro:
+            messages.error(request, str(erro))
+
+        except FalhaUpload as erro:
+            if erro.status_code in (400, 401):
+                request.session.flush()
+                messages.error(
+                    request,
+                    "Sua sessão expirou. Entre novamente."
+                )
+                return redirect("login")
+
+            messages.error(request, "Não foi possível enviar a foto.")
+
+        except requests.RequestException:
+            messages.error(request, "Não foi possível conectar ao Supabase.")
+
+        return redirect("meu_perfil")
+
+    # Exibir o perfil
+    perfil = {}
+
     try:
-        # Buscar os dados atuais do perfil.
         resposta = requests.get(
             url_perfis,
             headers=headers,
@@ -636,24 +855,14 @@ def meu_perfil(request):
 
         if resposta.status_code != 200:
             messages.error(request, "Não foi possível carregar seu perfil.")
-            perfil = {}
         else:
             dados = resposta.json()
             perfil = dados[0] if dados else {}
 
-        if not perfil:
-            messages.error(request, "Perfil não encontrado.")
-            return render(
-                request,
-                "eventos/perfil.html",
-                {"perfil": perfil},
-            )
+            if not perfil:
+                messages.error(request, "Perfil não encontrado.")
+
     except requests.RequestException:
         messages.error(request, "Não foi possível conectar ao Supabase.")
-        perfil = {}
 
-    return render(
-        request,
-        "eventos/perfil.html",
-        {"perfil": perfil},
-    )
+    return render(request, "eventos/perfil.html", {"perfil": perfil})

@@ -17,6 +17,7 @@ DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+SUPABASE_BUCKET_PERFIS = os.getenv("SUPABASE_BUCKET_PERFIS", "fotos-perfil")
 
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
