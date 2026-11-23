@@ -419,6 +419,99 @@ def painel_participante(request):
             {"erro_dashboard": True},
         )
 
+def inscrever_evento(request):
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    if request.method != "POST":
+        return redirect("painel_participante")
+
+    evento_id = request.POST.get("evento_id", "").strip()
+
+    if not evento_id.isdigit():
+        messages.error(request, "Evento inválido.")
+        return redirect("painel_participante")
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        resposta = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/inscrever_evento_com_vagas",
+            headers=headers,
+            json={
+                "p_evento_id": int(evento_id),
+            },
+            timeout=20,
+        )
+
+        if resposta.status_code == 401:
+            request.session.flush()
+            messages.error(
+                request,
+                "Sua sessão expirou. Entre novamente."
+            )
+            return redirect("login")
+
+        if resposta.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível realizar a inscrição. "
+                "Verifique se o evento está publicado."
+            )
+            return redirect("painel_participante")
+
+        resultado = resposta.json()
+
+        status = resultado.get("status")
+        ja_existia = resultado.get("ja_existia", False)
+
+        if ja_existia:
+            messages.warning(
+                request,
+                "Você já possui uma inscrição neste evento."
+            )
+
+        elif status == "CONFIRMADA":
+            messages.success(
+                request,
+                "Inscrição realizada com sucesso!"
+            )
+
+        elif status == "LISTA_ESPERA":
+            messages.info(
+                request,
+                "O evento está lotado. Você foi adicionado à lista de espera."
+            )
+
+        else:
+            messages.error(
+                request,
+                "Não foi possível identificar o resultado da inscrição."
+            )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Não foi possível conectar ao Supabase."
+        )
+
+    except (ValueError, TypeError, AttributeError):
+        messages.error(
+            request,
+            "Ocorreu um erro ao processar a inscrição."
+        )
+
+    return redirect("painel_participante")
+
 
 
 def painel_organizador(request):
