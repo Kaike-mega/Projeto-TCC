@@ -1,0 +1,286 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Controle de Presença | Organizador{% endblock %}
+
+{% block page_title %}Controle de Presença e Check-in{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>Controle de Presença e Chamada</h2>
+            <p>Confirme a presença dos participantes para validação de participação e futura emissão de certificados.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'gerenciar_certificados' %}?evento={{ evento_selecionado_id }}" class="botao-voltar" style="background-color: #f0fdf4; color: #166534; border-color: #bbf7d0;">🎓 Ver Certificados</a>
+            <a href="{% url 'gerenciar_inscricoes' %}" class="botao-voltar">👥 Ver Inscrições</a>
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-voltar">← Meus Eventos</a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema {% if message.tags %}mensagem-{{ message.tags }}{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+{% if eventos %}
+
+    <!-- SELETOR DE EVENTO EM DESTAQUE -->
+    <div class="cartao-dashboard" style="margin-bottom: 25px; padding: 22px;">
+        <form method="GET" action="{% url 'controle_presenca' %}" id="form-seletor-evento" style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <label for="seletor-evento" style="font-weight: bold; font-size: 15px; color: #1e293b;">
+                📅 Selecione o Evento para Chamada:
+            </label>
+            <select name="evento" id="seletor-evento" class="campo-select" style="font-size: 15px; font-weight: 600; padding: 10px 16px; min-width: 300px; flex: 1;" onchange="document.getElementById('form-seletor-evento').submit()">
+                {% for ev in eventos %}
+                    <option value="{{ ev.id }}" {% if evento_selecionado_id == ev.id %}selected{% endif %}>
+                        {{ ev.titulo }} ({{ ev.data_inicio|slice:":10" }}) - {{ ev.status }}
+                    </option>
+                {% endfor %}
+            </select>
+            <noscript>
+                <button type="submit" class="botao-filtrar">Carregar Evento</button>
+            </noscript>
+        </form>
+    </div>
+
+    <!-- PAINEL DE QUÓRUM E INDICADORES -->
+    {% if evento_atual %}
+        <div class="grade-cartoes" style="margin-bottom: 25px;">
+
+            <div class="cartao-dashboard">
+                <div class="cartao-icone azul">📅</div>
+                <h3>Evento Selecionado</h3>
+                <strong style="font-size: 17px; color: #1e293b; display: block; margin-top: 5px;">{{ evento_atual.titulo }}</strong>
+                <p>📍 {{ evento_atual.local|default:"Local a definir" }}</p>
+            </div>
+
+            <div class="cartao-dashboard">
+                <div class="cartao-icone roxo">♙</div>
+                <h3>Total de Inscritos</h3>
+                <strong style="font-size: 26px; color: #17203a;">{{ total_inscritos }}</strong>
+                <p>Vagas: {% if evento_atual.limite_vagas %}{{ evento_atual.limite_vagas }}{% else %}Ilimitadas{% endif %}</p>
+            </div>
+
+            <div class="cartao-dashboard">
+                <div class="cartao-icone verde">✓</div>
+                <h3>Compareceram</h3>
+                <strong style="font-size: 26px; color: #16865c;">{{ total_presentes }}</strong>
+                <p>Presenças confirmadas no evento.</p>
+            </div>
+
+            <div class="cartao-dashboard">
+                <div class="cartao-icone azul">📊</div>
+                <h3>Frequência / Quórum</h3>
+                <strong style="font-size: 26px; color: #2d50d5;">{{ taxa_presenca }}%</strong>
+                <div class="barra-progresso-fundo">
+                    <div id="barra-progresso-taxa" class="barra-progresso-preenchimento" data-taxa="{{ taxa_presenca }}"></div>
+                </div>
+            </div>
+
+        </div>
+    {% endif %}
+
+    <!-- BARRA DE FILTRO E AÇÕES DE CHAMADA -->
+    <div class="cartao-dashboard barra-filtros-container" style="margin-bottom: 25px; padding: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; width: 100%;">
+            
+            <form method="GET" action="{% url 'controle_presenca' %}" class="formulario-filtros" style="flex: 1;">
+                <input type="hidden" name="evento" value="{{ evento_selecionado_id }}">
+
+                <div class="filtro-campo">
+                    <label for="filtro-presenca">Exibir:</label>
+                    <select name="presenca" id="filtro-presenca" class="campo-select" onchange="this.form.submit()">
+                        <option value="">Todos os inscritos ({{ total_inscritos }})</option>
+                        <option value="presente" {% if filtro_presenca == 'presente' %}selected{% endif %}>Apenas Presentes ({{ total_presentes }})</option>
+                        <option value="ausente" {% if filtro_presenca == 'ausente' %}selected{% endif %}>Apenas Ausentes / Pendentes ({{ total_ausentes }})</option>
+                    </select>
+                </div>
+
+                <div class="filtro-campo" style="flex: 1; min-width: 220px;">
+                    <label for="busca-participante">Buscar participante:</label>
+                    <input
+                        type="text"
+                        name="busca"
+                        id="busca-participante"
+                        placeholder="Nome ou e-mail..."
+                        value="{{ busca }}"
+                        class="campo-input"
+                    >
+                </div>
+
+                <div class="filtro-botoes">
+                    <button type="submit" class="botao-filtrar">🔍 Buscar</button>
+                    {% if filtro_presenca or busca %}
+                        <a href="{% url 'controle_presenca' %}?evento={{ evento_selecionado_id }}" class="botao-limpar-filtro">Limpar</a>
+                    {% endif %}
+                </div>
+            </form>
+
+            {% if total_ausentes > 0 %}
+                <div>
+                    <form action="{% url 'confirmar_todas_presencas' %}" method="POST" onsubmit="return confirm('Deseja confirmar a presença de TODOS os participantes deste evento?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                        <button type="submit" class="botao-confirmar-todos" title="Marcar todos como presentes de uma só vez">
+                            ✓ Confirmar Todos
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <!-- LISTAGEM PARA CHAMADA -->
+    {% if participantes %}
+
+        <div class="cartao-dashboard" style="padding: 0; overflow: hidden;">
+            <div class="tabela-responsiva">
+                <table class="tabela-usuarios tabela-presenca">
+                    <thead>
+                        <tr>
+                            <th style="width: 50px;">Avatar</th>
+                            <th>Participante</th>
+                            <th>Data de Inscrição</th>
+                            <th>Situação</th>
+                            <th>Presença</th>
+                            <th style="text-align: right;">Ação de Presença</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for part in participantes %}
+                            <tr class="{% if part.presenca_confirmada %}linha-presente{% endif %}">
+                                <td>
+                                    {% if part.foto %}
+                                        <img src="{{ part.foto }}" alt="Avatar" class="avatar-participante">
+                                    {% else %}
+                                        <div class="placeholder-avatar">
+                                            {{ part.nome|slice:":1"|upper }}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <strong style="color: #1e293b; font-size: 14px; display: block;">
+                                        {{ part.nome }}
+                                    </strong>
+                                    <small style="color: #64748b;">
+                                        ✉️ {{ part.email }}
+                                    </small>
+                                </td>
+                                <td>
+                                    <span style="color: #475569; font-size: 13px;">
+                                        {{ part.inscrito_em|slice:":10" }}
+                                        {% if part.inscrito_em|length > 15 %}
+                                            às {{ part.inscrito_em|slice:"11:16" }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if part.status_inscricao == 'CONFIRMADA' %}
+                                        <span class="badge-status badge-publicado">Inscrição Ativa</span>
+                                    {% elif part.status_inscricao == 'LISTA_DE_ESPERA' %}
+                                        <span class="badge-status badge-outro">Lista de Espera</span>
+                                    {% else %}
+                                        <span class="badge-status badge-rascunho">{{ part.status_inscricao }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if part.presenca_confirmada %}
+                                        <span class="badge-presenca badge-presenca-sim">
+                                            ✓ Presente
+                                        </span>
+                                    {% else %}
+                                        <span class="badge-presenca badge-presenca-nao">
+                                            ✕ Não confirmada
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td style="text-align: right;">
+                                    <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
+                                        {% if part.presenca_confirmada %}
+                                            {% if part.certificado %}
+                                                <a href="{% url 'baixar_certificado' part.certificado.codigo_validacao %}" target="_blank" class="botao-presenca-toggle botao-cert-emitido" title="Certificado emitido: {{ part.certificado.codigo_validacao }}. Clique para visualizar o PDF.">
+                                                    🎓 Certificado
+                                                </a>
+                                            {% else %}
+                                                <form action="{% url 'emitir_certificado_individual' part.inscricao_id %}" method="POST" style="display: inline;">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="origem" value="presenca">
+                                                    <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                                                    <button type="submit" class="botao-presenca-toggle botao-emitir-cert" title="Emitir certificado agora para este participante presente">
+                                                        🎓 Emitir
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+
+                                            <form action="{% url 'alternar_presenca' part.inscricao_id %}" method="POST" style="display: inline;">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                                                <button type="submit" class="botao-presenca-toggle botao-desmarcar" title="Clique para desmarcar a presença">
+                                                    ↩ Desmarcar
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <form action="{% url 'alternar_presenca' part.inscricao_id %}" method="POST" style="display: inline;">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                                                <button type="submit" class="botao-presenca-toggle botao-marcar-presente" title="Clique para confirmar a presença do participante">
+                                                    ✓ Confirmar Presença
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    {% else %}
+
+        <div class="cartao-vazio">
+            <div class="icone-vazio">📋</div>
+            {% if filtro_presenca or busca %}
+                <h3>Nenhum participante encontrado com os filtros aplicados</h3>
+                <p>Tente alterar o filtro de exibição ou limpar o campo de busca.</p>
+                <div style="margin-top: 20px;">
+                    <a href="{% url 'controle_presenca' %}?evento={{ evento_selecionado_id }}" class="botao-voltar">Limpar Filtros</a>
+                </div>
+            {% else %}
+                <h3>Nenhum participante inscrito neste evento</h3>
+                <p>Assim que os participantes realizarem inscrições, a lista de chamada deste evento aparecerá aqui.</p>
+            {% endif %}
+        </div>
+
+    {% endif %}
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <div class="icone-vazio">📅</div>
+        <h3>Você ainda não possui eventos cadastrados</h3>
+        <p>Cadastre um evento para poder acompanhar presenças e gerenciar inscrições.</p>
+        <div style="margin-top: 20px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Cadastrar Novo Evento</a>
+        </div>
+    </div>
+
+{% endif %}
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const barra = document.getElementById("barra-progresso-taxa");
+        if (barra && barra.dataset.taxa) {
+            barra.style.width = barra.dataset.taxa + "%";
+        }
+    });
+</script>
+{% endblock %}

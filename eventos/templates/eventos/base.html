@@ -63,9 +63,30 @@
                 Dashboard
             </a>
 
-            <span class="item-menu"><span>▤</span>Meus Eventos</span>
-            <span class="item-menu"><span>♙</span>Inscrições</span>
-            <span class="item-menu"><span>▧</span>Certificados</span>
+            <a href="{% url 'gerenciar_eventos' %}" class="item-menu">
+                <span>▤</span>
+                Meus Eventos
+            </a>
+            <a href="{% url 'gerenciar_inscricoes' %}" class="item-menu">
+                <span>♙</span>
+                Inscrições
+            </a>
+            <a href="{% url 'controle_presenca' %}" class="item-menu">
+                <span>📋</span>
+                Controle de Presença
+            </a>
+            <a href="{% url 'gerenciar_certificados' %}" class="item-menu">
+                <span>▧</span>
+                Certificados
+            </a>
+            <a href="{% url 'gerenciar_galeria' %}" class="item-menu">
+                <span>▣</span>
+                Galeria de Fotos
+            </a>
+            <a href="{% url 'consultar_avaliacoes' %}" class="item-menu">
+                <span>☆</span>
+                Avaliações
+            </a>
 
             <div class="separador-menu"></div>
 

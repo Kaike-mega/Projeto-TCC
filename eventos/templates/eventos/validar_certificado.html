@@ -1,0 +1,191 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validação de Certificados | Plataforma de Eventos</title>
+    <link rel="stylesheet" href="{% static 'eventos/css/style.css' %}">
+</head>
+
+<body style="background-color: #f1f5f9; min-height: 100vh; display: flex; flex-direction: column;">
+
+    <!-- CABEÇALHO PÚBLICO -->
+    <header style="background-color: #17203a; color: white; padding: 18px 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div style="max-width: 900px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div class="logo" style="margin: 0;">
+                    <span class="logo-quadrado"></span>
+                    <span style="color: white;">ALKG</span>
+                </div>
+                <div style="border-left: 1px solid #334155; padding-left: 12px;">
+                    <span style="font-size: 13px; letter-spacing: 0.5px; color: #94a3b8; display: block; font-weight: 500;">
+                        PLATAFORMA DE EVENTOS ACADÊMICOS
+                    </span>
+                    <strong style="font-size: 16px; color: white;">Validação de Autenticidade</strong>
+                </div>
+            </div>
+
+            <div>
+                {% if request.session.usuario_id %}
+                    <a href="{% url 'painel' %}" class="botao-voltar" style="background-color: rgba(255,255,255,0.1); color: white; border-color: rgba(255,255,255,0.2);">
+                        ← Voltar ao Painel
+                    </a>
+                {% else %}
+                    <a href="{% url 'login' %}" class="botao-voltar" style="background-color: rgba(255,255,255,0.1); color: white; border-color: rgba(255,255,255,0.2);">
+                        Acessar Sistema
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main style="flex: 1; max-width: 900px; width: 100%; margin: 40px auto; padding: 0 20px;">
+        
+        <!-- CARD DE BUSCA / FORMULÁRIO -->
+        <div class="cartao-dashboard" style="padding: 35px; text-align: center; margin-bottom: 30px; border-top: 4px solid #2d50d5;">
+            <h1 style="font-size: 24px; color: #17203a; margin-bottom: 10px;">
+                🔍 Validar Certificado de Participação
+            </h1>
+            <p style="color: #64748b; font-size: 14px; max-width: 600px; margin: 0 auto 25px auto;">
+                Informe o código de autenticidade presente no rodapé do certificado para conferir a veracidade e os dados oficiais registrados em nosso banco de dados.
+            </p>
+
+            <form method="GET" action="{% url 'validar_certificado' %}" style="display: flex; gap: 10px; max-width: 550px; margin: 0 auto; flex-wrap: wrap;">
+                <input
+                    type="text"
+                    name="codigo"
+                    placeholder="Ex.: CERT-2026-XXXXXXXX"
+                    value="{{ codigo_busca }}"
+                    required
+                    style="flex: 1; min-width: 260px; padding: 14px 18px; border: 2px solid #cbd5e1; border-radius: 8px; font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;"
+                >
+                <button type="submit" class="botao-novo" style="padding: 14px 26px; font-size: 15px; cursor: pointer;">
+                    Verificar Autenticidade
+                </button>
+            </form>
+        </div>
+
+        <!-- MENSAGEM DE ERRO (CÓDIGO NÃO ENCONTRADO) -->
+        {% if erro %}
+            <div class="cartao-dashboard" style="border-left: 4px solid #ef4444; padding: 25px; margin-bottom: 30px; background-color: #fef2f2;">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span style="font-size: 32px;">⚠️</span>
+                    <div>
+                        <h3 style="color: #991b1b; margin-bottom: 4px; font-size: 16px;">Certificado não encontrado</h3>
+                        <p style="color: #b91c1c; font-size: 14px; margin: 0;">{{ erro }}</p>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- RESULTADO DA VALIDAÇÃO -->
+        {% if resultado %}
+            {% if resultado.revogado %}
+                <!-- CERTIFICADO REVOGADO -->
+                <div class="cartao-dashboard" style="border: 2px solid #ef4444; padding: 35px; background-color: #fff; border-radius: 12px; margin-bottom: 30px;">
+                    <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #fee2e2;">
+                        <span style="font-size: 40px; color: #ef4444;">✕</span>
+                        <div>
+                            <span class="badge-status badge-revogado" style="font-size: 14px; padding: 6px 14px;">
+                                CERTIFICADO REVOGADO / CANCELADO
+                            </span>
+                            <h2 style="font-size: 20px; color: #991b1b; margin-top: 8px;">
+                                Este documento não possui mais validade acadêmica
+                            </h2>
+                        </div>
+                    </div>
+
+                    <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 18px; margin-bottom: 25px;">
+                        <strong style="color: #991b1b; display: block; margin-bottom: 6px;">Motivo da Revogação:</strong>
+                        <p style="color: #7f1d1d; margin: 0; font-size: 14px;">
+                            {{ resultado.motivo_revogacao|default:"Revogado formalmente pela coordenação do evento." }}
+                        </p>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; font-size: 14px;">
+                        <div>
+                            <span style="color: #64748b; font-size: 12px; display: block;">PARTICIPANTE REGISTRADO:</span>
+                            <strong style="color: #1e293b;">{{ resultado.participante_nome }}</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 12px; display: block;">EVENTO ACADÊMICO:</span>
+                            <strong style="color: #1e293b;">{{ resultado.evento_titulo }}</strong>
+                        </div>
+                        <div>
+                            <span style="color: #64748b; font-size: 12px; display: block;">CÓDIGO DE AUTENTICIDADE:</span>
+                            <code class="codigo-autenticidade">{{ resultado.codigo }}</code>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <!-- CERTIFICADO VÁLIDO E AUTÊNTICO -->
+                <div class="cartao-dashboard" style="border: 2px solid #16a34a; padding: 35px; background-color: #fff; border-radius: 12px; margin-bottom: 30px;">
+                    
+                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0;">
+                        <div style="display: flex; align-items: center; gap: 15px;">
+                            <span style="font-size: 44px; color: #16a34a;">✓</span>
+                            <div>
+                                <span class="badge-status badge-presente" style="font-size: 14px; padding: 6px 14px;">
+                                    ✓ CERTIFICADO AUTÊNTICO E VÁLIDO
+                                </span>
+                                <h2 style="font-size: 22px; color: #14532d; margin-top: 8px;">
+                                    Autenticidade Confirmada com Sucesso
+                                </h2>
+                            </div>
+                        </div>
+
+                        <div>
+                            <a href="{% url 'baixar_certificado' resultado.codigo %}" target="_blank" class="botao-novo" style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px;">
+                                📄 Baixar PDF Oficial
+                            </a>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; font-size: 14px;">
+                        
+                        <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; border-left: 3px solid #2d50d5;">
+                            <span style="color: #64748b; font-size: 12px; display: block; margin-bottom: 4px;">PARTICIPANTE CERTIFICADO:</span>
+                            <strong style="color: #1e3a8a; font-size: 17px;">{{ resultado.participante_nome }}</strong>
+                        </div>
+
+                        <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; border-left: 3px solid #0f766e;">
+                            <span style="color: #64748b; font-size: 12px; display: block; margin-bottom: 4px;">EVENTO ACADÊMICO:</span>
+                            <strong style="color: #0f172a; font-size: 16px;">{{ resultado.evento_titulo }}</strong>
+                        </div>
+
+                        <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; border-left: 3px solid #d97706;">
+                            <span style="color: #64748b; font-size: 12px; display: block; margin-bottom: 4px;">LOCALIZAÇÃO:</span>
+                            <strong style="color: #334155;">{{ resultado.evento_local }}</strong>
+                        </div>
+
+                        <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; border-left: 3px solid #6366f1;">
+                            <span style="color: #64748b; font-size: 12px; display: block; margin-bottom: 4px;">DATA DE EMISSÃO:</span>
+                            <strong style="color: #334155;">{{ resultado.emitido_em|slice:":10" }}</strong>
+                        </div>
+
+                        <div style="background-color: #f8fafc; padding: 16px; border-radius: 8px; border-left: 3px solid #16a34a; grid-column: 1 / -1;">
+                            <span style="color: #64748b; font-size: 12px; display: block; margin-bottom: 4px;">CÓDIGO DE REGISTRO E AUTENTICIDADE:</span>
+                            <code class="codigo-autenticidade" style="font-size: 16px; padding: 4px 10px;">{{ resultado.codigo }}</code>
+                            <span style="color: #64748b; font-size: 12px; margin-left: 10px;">
+                                Registrado de forma permanente no banco de dados da Plataforma de Eventos.
+                            </span>
+                        </div>
+
+                    </div>
+
+                </div>
+            {% endif %}
+        {% endif %}
+
+    </main>
+
+    <!-- RODAPÉ PÚBLICO -->
+    <footer style="text-align: center; padding: 25px; color: #64748b; font-size: 13px; border-top: 1px solid #e2e8f0; background-color: #fff;">
+        Plataforma de Eventos Acadêmicos &middot; Sistema de Validação Oficial de Certificados &middot; {{ now|date:"Y"|default:"2026" }}
+    </footer>
+
+</body>
+</html>
