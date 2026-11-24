@@ -1,0 +1,153 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}
+    {% if modo == 'editar' %}Editar Evento | Organizador{% else %}Novo Evento | Organizador{% endif %}
+{% endblock %}
+
+{% block page_title %}
+    {% if modo == 'editar' %}Editar Evento{% else %}Cadastrar Evento{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>{% if modo == 'editar' %}Editar Informações do Evento{% else %}Cadastrar Novo Evento Acadêmico{% endif %}</h2>
+            <p>Preencha os dados do evento. Você pode salvá-lo como rascunho para finalizar depois ou publicá-lo imediatamente.</p>
+        </div>
+        <div>
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-voltar">← Voltar para Eventos</a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema {% if message.tags %}mensagem-{{ message.tags }}{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<div class="cartao-dashboard" style="max-width: 860px; margin: 0 auto; padding: 32px;">
+
+    <form method="POST" enctype="multipart/form-data" class="formulario-evento">
+        {% csrf_token %}
+
+        <div class="campo-formulario">
+            <label for="titulo">Título do Evento *</label>
+            <input
+                type="text"
+                id="titulo"
+                name="titulo"
+                placeholder="Ex: I Simpósio de Tecnologia e Inovação Acadêmica"
+                value="{{ evento.titulo|default:'' }}"
+                required
+            >
+            <small style="color: #64748b;">Um título claro e chamativo para o evento.</small>
+        </div>
+
+        <div class="campo-formulario">
+            <label for="descricao">Descrição Completa</label>
+            <textarea
+                id="descricao"
+                name="descricao"
+                rows="5"
+                placeholder="Detalhes, programação, objetivos, público-alvo e instruções gerais para os participantes..."
+                style="width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; box-sizing: border-box; resize: vertical;"
+            >{{ evento.descricao|default:'' }}</textarea>
+        </div>
+
+        <div class="campo-formulario">
+            <label for="local">Local ou Link do Evento</label>
+            <input
+                type="text"
+                id="local"
+                name="local"
+                placeholder="Ex: Auditório Central - Bloco B ou Google Meet (link)"
+                value="{{ evento.local|default:'' }}"
+            >
+        </div>
+
+        <div class="linha-grade-formulario">
+            <div class="campo-formulario">
+                <label for="data_inicio">Data e Hora de Início *</label>
+                <input
+                    type="datetime-local"
+                    id="data_inicio"
+                    name="data_inicio"
+                    value="{{ evento.data_inicio_input|default:'' }}"
+                    required
+                >
+            </div>
+
+            <div class="campo-formulario">
+                <label for="data_fim">Data e Hora de Término *</label>
+                <input
+                    type="datetime-local"
+                    id="data_fim"
+                    name="data_fim"
+                    value="{{ evento.data_fim_input|default:'' }}"
+                    required
+                >
+            </div>
+        </div>
+
+        <div class="linha-grade-formulario">
+            <div class="campo-formulario">
+                <label for="limite_vagas">Limite de Vagas (opcional)</label>
+                <input
+                    type="number"
+                    id="limite_vagas"
+                    name="limite_vagas"
+                    min="1"
+                    placeholder="Deixe em branco para vagas ilimitadas"
+                    value="{{ evento.limite_vagas|default:'' }}"
+                >
+                <small style="color: #64748b;">Número máximo de participantes permitidos.</small>
+            </div>
+
+            <div class="campo-formulario">
+                <label for="imagem_capa">Imagem de Capa (Banner)</label>
+                <input
+                    type="file"
+                    id="imagem_capa"
+                    name="imagem_capa"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
+                <small style="color: #64748b;">Formatos aceitos: JPG, PNG e WEBP (máx. 5MB).</small>
+            </div>
+        </div>
+
+        {% if evento.imagem_capa_url %}
+            <div class="preview-capa-atual">
+                <label style="display: block; font-weight: bold; margin-bottom: 8px; font-size: 13px; color: #334155;">
+                    Imagem de capa atual:
+                </label>
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <img src="{{ evento.imagem_capa_url }}" alt="Capa atual" style="max-height: 120px; border-radius: 8px; border: 1px solid #e2e8f0; object-fit: cover;">
+                    <small style="color: #64748b;">Envie uma nova imagem acima se desejar substituir a atual.</small>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="barra-botoes-formulario">
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-cancelar">Cancelar</a>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button type="submit" name="acao" value="rascunho" class="botao-rascunho">
+                    💾 {% if modo == 'editar' and evento.status == 'RASCUNHO' %}Salvar Rascunho{% elif modo == 'editar' %}Mudar para Rascunho{% else %}Salvar como Rascunho{% endif %}
+                </button>
+
+                <button type="submit" name="acao" value="publicar" class="botao-publicar">
+                    🚀 {% if modo == 'editar' and evento.status == 'PUBLICADO' %}Salvar Alterações{% else %}Publicar Evento{% endif %}
+                </button>
+            </div>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

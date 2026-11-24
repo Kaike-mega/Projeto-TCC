@@ -1,0 +1,143 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Gerenciar Eventos | Organizador{% endblock %}
+
+{% block page_title %}Meus Eventos{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>Gerenciamento de Eventos</h2>
+            <p>Cadastre, publique, edite e acompanhe os eventos sob sua responsabilidade.</p>
+        </div>
+        <div>
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Novo Evento</a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema {% if message.tags %}mensagem-{{ message.tags }}{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<div class="titulo-secao" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2>Eventos Cadastrados</h2>
+        <p>Total de {{ eventos|length }} evento(s) encontrado(s).</p>
+    </div>
+</div>
+
+{% if eventos %}
+
+    <div class="cartao-dashboard" style="padding: 0; overflow: hidden;">
+        <div class="tabela-responsiva">
+            <table class="tabela-usuarios tabela-eventos">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">Capa</th>
+                        <th>Título / Informações</th>
+                        <th>Período</th>
+                        <th>Vagas / Inscrições</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for evento in eventos %}
+                        <tr>
+                            <td>
+                                {% if evento.imagem_capa_url %}
+                                    <img src="{{ evento.imagem_capa_url }}" alt="Capa" class="miniatura-capa">
+                                {% else %}
+                                    <div class="placeholder-capa">▤</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <strong class="titulo-evento-tabela">{{ evento.titulo }}</strong>
+                                <div class="local-evento-tabela">
+                                    <span>📍</span> {{ evento.local|default:"Local a definir" }}
+                                </div>
+                                {% if evento.descricao %}
+                                    <small class="descricao-curta-tabela">{{ evento.descricao|truncatechars:70 }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="data-linha">
+                                    <strong>Início:</strong> {{ evento.data_inicio|slice:":10" }} {{ evento.data_inicio|slice:"11:16" }}
+                                </div>
+                                <div class="data-linha">
+                                    <strong>Fim:</strong> {{ evento.data_fim|slice:":10" }} {{ evento.data_fim|slice:"11:16" }}
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    <a href="{% url 'gerenciar_inscricoes' %}?evento={{ evento.id }}" style="color: #2d50d5; text-decoration: none;" title="Ver participantes deste evento">
+                                        <strong>Inscritos:</strong> {{ evento.inscricoes|length }} 👥
+                                    </a>
+                                </div>
+                                <small style="color: #64748b;">
+                                    Limite: {% if evento.limite_vagas %}{{ evento.limite_vagas }} vagas{% else %}Ilimitado{% endif %}
+                                </small>
+                            </td>
+                            <td>
+                                {% if evento.status == "PUBLICADO" %}
+                                    <span class="badge-status badge-publicado">Publicado</span>
+                                {% elif evento.status == "RASCUNHO" %}
+                                    <span class="badge-status badge-rascunho">Rascunho</span>
+                                {% else %}
+                                    <span class="badge-status badge-outro">{{ evento.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td style="text-align: right;">
+                                <div class="acoes-linha">
+                                    <a href="{% url 'gerenciar_inscricoes' %}?evento={{ evento.id }}" class="botao-acao botao-inscritos" title="Ver participantes inscritos">
+                                        👥 Inscritos
+                                    </a>
+
+                                    <a href="{% url 'controle_presenca' %}?evento={{ evento.id }}" class="botao-acao botao-chamada" title="Controle de presença e chamada">
+                                        📋 Presença
+                                    </a>
+
+                                    <a href="{% url 'gerenciar_galeria' %}?evento={{ evento.id }}" class="botao-acao botao-galeria" title="Gerenciar galeria de fotos do evento">
+                                        ▣ Galeria
+                                    </a>
+
+                                    <a href="{% url 'editar_evento' evento.id %}" class="botao-acao botao-editar" title="Editar evento">
+                                        ✏️ Editar
+                                    </a>
+
+                                    <form action="{% url 'excluir_evento' evento.id %}" method="POST" style="display: inline;" onsubmit="return confirm('Deseja realmente excluir o evento \'{{ evento.titulo|escapejs }}\'? Esta ação não poderá ser desfeita.');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="botao-acao botao-excluir" title="Excluir evento">
+                                            🗑️ Excluir
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <div class="icone-vazio">▤</div>
+        <h3>Nenhum evento cadastrado ainda</h3>
+        <p>Comece criando seu primeiro evento acadêmico para receber inscrições de participantes.</p>
+        <div style="margin-top: 20px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Cadastrar Meu Primeiro Evento</a>
+        </div>
+    </div>
+
+{% endif %}
+
+{% endblock %}

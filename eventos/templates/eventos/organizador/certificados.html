@@ -1,0 +1,403 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Gestão de Certificados | Organizador{% endblock %}
+
+{% block page_title %}Gestão e Emissão de Certificados{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>Emissão e Gerenciamento de Certificados</h2>
+            <p>Emita certificados acadêmicos para participantes com presença confirmada, acompanhe registros e gerencie revogações.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'validar_certificado' %}" target="_blank" class="botao-voltar" style="background-color: #f8fafc; color: #1e293b;">
+                🔍 Validar Certificado
+            </a>
+            <a href="{% url 'controle_presenca' %}" class="botao-voltar">
+                📋 Controle de Presença
+            </a>
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-voltar">
+                ← Meus Eventos
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema {% if message.tags %}mensagem-{{ message.tags }}{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+{% if eventos %}
+
+    <!-- SELETOR DE EVENTO PRINCIPAL -->
+    <div class="cartao-dashboard" style="margin-bottom: 25px; padding: 20px;">
+        <form method="GET" action="{% url 'gerenciar_certificados' %}" style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <label for="seletor-evento" style="font-weight: 600; font-size: 14px; color: #17203a;">
+                📅 Selecione o Evento:
+            </label>
+            <select name="evento" id="seletor-evento" class="campo-select" onchange="this.form.submit()" style="min-width: 280px; flex: 1;">
+                {% for ev in eventos %}
+                    <option value="{{ ev.id }}" {% if ev.id == evento_selecionado_id %}selected{% endif %}>
+                        {{ ev.titulo }} ({{ ev.data_inicio|slice:":10" }}) - [{{ ev.status }}]
+                    </option>
+                {% endfor %}
+            </select>
+            {% if filtro_status %}
+                <input type="hidden" name="status" value="{{ filtro_status }}">
+            {% endif %}
+            {% if busca %}
+                <input type="hidden" name="busca" value="{{ busca }}">
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- CARTOES DE METRICAS DE CERTIFICADOS -->
+    <div class="grade-cartoes" style="margin-bottom: 30px;">
+        
+        <div class="cartao-dashboard">
+            <div class="cartao-icone azul">🎓</div>
+            <h3>Total Emitidos</h3>
+            <strong style="font-size: 26px; color: #2d50d5;">{{ total_certificados }}</strong>
+            <p>Certificados gerados para este evento.</p>
+        </div>
+
+        <div class="cartao-dashboard">
+            <div class="cartao-icone verde">✓</div>
+            <h3>Certificados Válidos</h3>
+            <strong style="font-size: 26px; color: #16865c;">{{ total_validos }}</strong>
+            <p>Documentos ativos e autenticáveis.</p>
+        </div>
+
+        <div class="cartao-dashboard">
+            <div class="cartao-icone vermelho">✕</div>
+            <h3>Certificados Revogados</h3>
+            <strong style="font-size: 26px; color: #b91c1c;">{{ total_revogados }}</strong>
+            <p>Documentos cancelados pela organização.</p>
+        </div>
+
+        <div class="cartao-dashboard">
+            <div class="cartao-icone roxo">⏳</div>
+            <h3>Aguardando Emissão</h3>
+            <strong style="font-size: 26px; color: #7c3aed;">{{ total_aptos_sem_cert }}</strong>
+            <p>Presentes aptos sem certificado ativo.</p>
+        </div>
+
+    </div>
+
+    <!-- SESSÃO DE PARTICIPANTES APTOS AGUARDANDO EMISSÃO -->
+    {% if participantes_aptos %}
+        <div class="cartao-dashboard" style="margin-bottom: 30px; border-left: 4px solid #7c3aed; padding: 22px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 15px;">
+                <div>
+                    <h3 style="color: #4c1d95; font-size: 16px; margin-bottom: 4px;">
+                        ⚡ Participantes com Presença Confirmada Aguardando Emissão ({{ total_aptos_sem_cert }})
+                    </h3>
+                    <p style="color: #64748b; font-size: 13px;">
+                        Estes participantes compareceram ao evento e cumprem todos os requisitos para receber o certificado.
+                    </p>
+                </div>
+                
+                <form action="{% url 'emitir_certificados_lote' %}" method="POST" onsubmit="return confirm('Deseja emitir certificados para todos os {{ total_aptos_sem_cert }} participantes presentes de uma só vez?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                    <button type="submit" class="botao-confirmar-todos" style="background-color: #7c3aed;">
+                        ⚡ Emitir para Todos os Presentes ({{ total_aptos_sem_cert }})
+                    </button>
+                </form>
+            </div>
+
+            <div class="tabela-container">
+                <table class="tabela-padrao">
+                    <thead>
+                        <tr>
+                            <th>Participante</th>
+                            <th>E-mail</th>
+                            <th>Situação</th>
+                            <th style="text-align: right;">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for part in participantes_aptos %}
+                            <tr>
+                                <td>
+                                    <div class="participante-celula">
+                                        <div class="participante-avatar">
+                                            {% if part.foto_url %}
+                                                <img src="{{ part.foto_url }}" alt="{{ part.nome_completo }}">
+                                            {% else %}
+                                                <span>{{ part.nome_completo|slice:":2"|upper }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="participante-info">
+                                            <strong>{{ part.nome_completo }}</strong>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ part.email }}</td>
+                                <td>
+                                    <span class="badge-status badge-presente">
+                                        ✓ Presença Confirmada
+                                    </span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <form action="{% url 'emitir_certificado_individual' part.inscricao_id %}" method="POST" style="display: inline;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="origem" value="certificados">
+                                        <button type="submit" class="botao-presenca-toggle botao-emitir-cert" title="Emitir certificado oficial">
+                                            🎓 Emitir Certificado
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- FILTRO E BUSCA NA LISTA DE CERTIFICADOS -->
+    <div class="cartao-dashboard barra-filtros-container" style="margin-bottom: 25px; padding: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; width: 100%;">
+            
+            <form method="GET" action="{% url 'gerenciar_certificados' %}" class="formulario-filtros" style="flex: 1;">
+                <input type="hidden" name="evento" value="{{ evento_selecionado_id }}">
+
+                <div class="filtro-campo">
+                    <label for="filtro-status">Filtrar por Situação:</label>
+                    <select name="status" id="filtro-status" class="campo-select" onchange="this.form.submit()">
+                        <option value="">Todos os certificados ({{ total_certificados }})</option>
+                        <option value="valido" {% if filtro_status == 'valido' %}selected{% endif %}>Apenas Válidos ({{ total_validos }})</option>
+                        <option value="revogado" {% if filtro_status == 'revogado' %}selected{% endif %}>Apenas Revogados ({{ total_revogados }})</option>
+                    </select>
+                </div>
+
+                <div class="filtro-campo" style="flex: 1; min-width: 240px;">
+                    <label for="busca-cert">Buscar:</label>
+                    <input
+                        type="text"
+                        name="busca"
+                        id="busca-cert"
+                        placeholder="Nome, e-mail ou código CERT-..."
+                        value="{{ busca }}"
+                        class="campo-busca"
+                    >
+                </div>
+
+                <div style="display: flex; gap: 8px; align-items: flex-end;">
+                    <button type="submit" class="botao-filtrar">Buscar</button>
+                    {% if filtro_status or busca %}
+                        <a href="{% url 'gerenciar_certificados' %}?evento={{ evento_selecionado_id }}" class="botao-limpar-filtro" title="Limpar filtros">✕</a>
+                    {% endif %}
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+    <!-- TABELA DE CERTIFICADOS EMITIDOS -->
+    {% if certificados %}
+        <div class="cartao-dashboard" style="padding: 0; overflow: hidden; margin-bottom: 30px;">
+            <div class="tabela-container">
+                <table class="tabela-padrao">
+                    <thead>
+                        <tr>
+                            <th>Participante</th>
+                            <th>Código de Autenticidade</th>
+                            <th>Data de Emissão</th>
+                            <th>Situação</th>
+                            <th style="text-align: right;">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cert in certificados %}
+                            <tr class="{% if cert.revogado %}linha-revogado{% endif %}">
+                                <td>
+                                    <div class="participante-celula">
+                                        <div class="participante-avatar">
+                                            {% if cert.participante_foto %}
+                                                <img src="{{ cert.participante_foto }}" alt="{{ cert.participante_nome }}">
+                                            {% else %}
+                                                <span>{{ cert.participante_nome|slice:":2"|upper }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="participante-info">
+                                            <strong>{{ cert.participante_nome }}</strong>
+                                            <small>{{ cert.participante_email }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                        <code class="codigo-autenticidade">{{ cert.codigo_validacao }}</code>
+                                        <button 
+                                            type="button" 
+                                            class="botao-copiar-codigo" 
+                                            onclick="navigator.clipboard.writeText('{{ cert.codigo_validacao }}'); alert('Código copiado: {{ cert.codigo_validacao }}');"
+                                            title="Copiar código de validação"
+                                        >
+                                            📋
+                                        </button>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span style="font-size: 13px; color: #475569;">
+                                        {{ cert.emitido_em|slice:":10" }} às {{ cert.emitido_em|slice:"11:16" }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if cert.revogado %}
+                                        <span class="badge-status badge-revogado" title="Motivo: {{ cert.motivo_revogacao|default:'Não especificado' }}">
+                                            ✕ Revogado
+                                        </span>
+                                    {% else %}
+                                        <span class="badge-status badge-presente">
+                                            ✓ Válido
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td style="text-align: right;">
+                                    <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
+                                        
+                                        <!-- Visualizar / Baixar PDF Oficial -->
+                                        <a href="{% url 'baixar_certificado' cert.codigo_validacao %}" target="_blank" class="botao-presenca-toggle botao-cert-emitido" title="Visualizar ou baixar PDF oficial">
+                                            📄 Ver PDF
+                                        </a>
+
+                                        <!-- Validar Publicamente -->
+                                        <a href="{% url 'validar_certificado_codigo' cert.codigo_validacao %}" target="_blank" class="botao-presenca-toggle botao-validar" title="Página pública de validação">
+                                            🔍 Validar
+                                        </a>
+
+                                        {% if cert.revogado %}
+                                            <!-- Reativar -->
+                                            <form action="{% url 'reativar_certificado' cert.id %}" method="POST" style="display: inline;" onsubmit="return confirm('Deseja reativar este certificado? Ele voltará a ser considerado válido.');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="botao-presenca-toggle botao-marcar-presente" title="Reativar certificado">
+                                                    ✓ Reativar
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <!-- Revogar com formulário de motivo -->
+                                            <button 
+                                                type="button" 
+                                                class="botao-presenca-toggle botao-desmarcar" 
+                                                onclick="abrirModalRevogacao('{{ cert.id }}', '{{ cert.codigo_validacao }}', '{{ cert.participante_nome|escapejs }}')"
+                                                title="Revogar este certificado"
+                                            >
+                                                ✕ Revogar
+                                            </button>
+                                        {% endif %}
+
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <div class="cartao-vazio">
+            <div class="icone-vazio">🎓</div>
+            {% if filtro_status or busca %}
+                <h3>Nenhum certificado encontrado com os filtros aplicados</h3>
+                <p>Tente alterar o filtro de situação ou limpar o campo de busca.</p>
+                <div style="margin-top: 20px;">
+                    <a href="{% url 'gerenciar_certificados' %}?evento={{ evento_selecionado_id }}" class="botao-voltar">Limpar Filtros</a>
+                </div>
+            {% else %}
+                <h3>Nenhum certificado emitido para este evento ainda</h3>
+                <p>Para emitir certificados, confirme a presença dos participantes na lista de chamada ou utilize o botão de emissão acima.</p>
+                <div style="margin-top: 20px;">
+                    <a href="{% url 'controle_presenca' %}?evento={{ evento_selecionado_id }}" class="botao-novo">
+                        📋 Ir para Controle de Presença
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <div class="icone-vazio">📅</div>
+        <h3>Você ainda não possui eventos cadastrados</h3>
+        <p>Cadastre um evento para poder gerenciar inscrições, presenças e certificados.</p>
+        <div style="margin-top: 20px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Cadastrar Novo Evento</a>
+        </div>
+    </div>
+
+{% endif %}
+
+<!-- MODAL PARA REVOGAÇÃO DE CERTIFICADO -->
+<div id="modal-revogacao" class="modal-overlay" style="display: none;">
+    <div class="modal-conteudo">
+        <div class="modal-cabecalho">
+            <h3>Revogar Certificado</h3>
+            <button type="button" class="modal-fechar" onclick="fecharModalRevogacao()">✕</button>
+        </div>
+        <form id="form-revogacao" method="POST" action="">
+            {% csrf_token %}
+            <div class="modal-corpo">
+                <p style="margin-bottom: 15px; color: #475569;">
+                    Você está prestes a revogar o certificado do participante <strong id="modal-participante-nome"></strong> 
+                    (Código: <code id="modal-codigo-cert"></code>).
+                </p>
+                <p style="margin-bottom: 15px; color: #b91c1c; font-size: 13px; font-weight: 500;">
+                    ⚠️ Um certificado revogado não será mais aceito na validação pública de autenticidade.
+                </p>
+                <div class="filtro-campo" style="margin-bottom: 15px;">
+                    <label for="campo-motivo-revogacao" style="font-weight: 600; margin-bottom: 6px; display: block;">
+                        Motivo da revogação (opcional):
+                    </label>
+                    <textarea 
+                        name="motivo" 
+                        id="campo-motivo-revogacao" 
+                        rows="3" 
+                        class="campo-textarea" 
+                        placeholder="Ex.: Descumprimento de carga horária mínima, erro de cadastro, cancelamento institucional..."
+                        style="width: 100%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; font-family: inherit; font-size: 13px;"
+                    ></textarea>
+                </div>
+            </div>
+            <div class="modal-rodape">
+                <button type="button" class="botao-voltar" onclick="fecharModalRevogacao()">Cancelar</button>
+                <button type="submit" class="botao-excluir" style="background-color: #b91c1c; color: white;">
+                    Confirmar Revogação
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function abrirModalRevogacao(certId, codigo, nome) {
+        document.getElementById('modal-participante-nome').innerText = nome;
+        document.getElementById('modal-codigo-cert').innerText = codigo;
+        document.getElementById('form-revogacao').action = "/organizador/certificados/" + certId + "/revogar/";
+        document.getElementById('modal-revogacao').style.display = 'flex';
+    }
+
+    function fecharModalRevogacao() {
+        document.getElementById('modal-revogacao').style.display = 'none';
+    }
+
+    // Fechar ao clicar fora
+    window.onclick = function(event) {
+        const modal = document.getElementById('modal-revogacao');
+        if (event.target === modal) {
+            fecharModalRevogacao();
+        }
+    }
+</script>
+
+{% endblock %}

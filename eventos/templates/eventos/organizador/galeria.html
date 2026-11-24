@@ -1,0 +1,254 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Galeria de Fotos | Organizador{% endblock %}
+
+{% block page_title %}Galeria de Fotos dos Eventos{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>Galeria de Fotos dos Eventos</h2>
+            <p>Publique e gerencie registros fotográficos dos eventos acadêmicos para participantes e comunidade.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-voltar">
+                ← Meus Eventos
+            </a>
+            <a href="{% url 'painel_organizador' %}" class="botao-voltar">
+                Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema {% if message.tags %}mensagem-{{ message.tags }}{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+{% if eventos %}
+
+    <!-- SELETOR DE EVENTO PRINCIPAL -->
+    <div class="cartao-dashboard" style="margin-bottom: 25px; padding: 20px;">
+        <form method="GET" action="{% url 'gerenciar_galeria' %}" style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <label for="seletor-evento" style="font-weight: 600; font-size: 14px; color: #17203a;">
+                📅 Selecione o Evento:
+            </label>
+            <select name="evento" id="seletor-evento" class="campo-select" onchange="this.form.submit()" style="min-width: 280px; flex: 1;">
+                {% for ev in eventos %}
+                    <option value="{{ ev.id }}" {% if ev.id == evento_selecionado_id %}selected{% endif %}>
+                        {{ ev.titulo }} ({{ ev.data_inicio|slice:":10" }}) - [{{ ev.status }}]
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    <!-- CARTOES DE METRICAS DA GALERIA -->
+    <div class="grade-cartoes" style="margin-bottom: 30px;">
+        
+        <div class="cartao-dashboard">
+            <div class="cartao-icone azul">▣</div>
+            <h3>Fotos do Evento</h3>
+            <strong style="font-size: 26px; color: #2d50d5;">{{ total_fotos_evento }}</strong>
+            <p>Imagens registradas no evento selecionado.</p>
+        </div>
+
+        <div class="cartao-dashboard">
+            <div class="cartao-icone verde">📷</div>
+            <h3>Total na Plataforma</h3>
+            <strong style="font-size: 26px; color: #16865c;">{{ total_fotos_geral }}</strong>
+            <p>Fotos publicadas em todos os seus eventos.</p>
+        </div>
+
+        <div class="cartao-dashboard">
+            <div class="cartao-icone roxo">📅</div>
+            <h3>Status do Evento</h3>
+            <strong style="font-size: 20px; color: #7c3aed;">{{ evento_atual.status }}</strong>
+            <p>{{ evento_atual.titulo|truncatechars:35 }}</p>
+        </div>
+
+    </div>
+
+    <!-- ÁREA DE UPLOAD DE FOTOS -->
+    <div class="cartao-dashboard" style="margin-bottom: 30px; border-left: 4px solid #2d50d5; padding: 25px;">
+        <h3 style="color: #17203a; font-size: 17px; margin-bottom: 8px;">
+            📤 Adicionar Fotos à Galeria: <em>{{ evento_atual.titulo }}</em>
+        </h3>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 20px;">
+            Você pode selecionar uma ou várias imagens simultaneamente (JPG, PNG, WEBP, GIF - até 10MB por foto).
+        </p>
+
+        <form action="{% url 'upload_fotos_galeria' %}" method="POST" enctype="multipart/form-data" class="formulario-upload-galeria">
+            {% csrf_token %}
+            <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: flex-end;">
+                
+                <div class="filtro-campo">
+                    <label for="fotos-input" style="font-weight: 600; margin-bottom: 6px; display: block;">
+                        Selecione as fotos (múltipla seleção permitida):
+                    </label>
+                    <input 
+                        type="file" 
+                        name="fotos" 
+                        id="fotos-input" 
+                        multiple 
+                        accept="image/*" 
+                        required 
+                        class="campo-upload-estilizado"
+                        onchange="atualizarContadorArquivos(this)"
+                    >
+                    <small id="contador-arquivos" style="color: #64748b; font-size: 12px; margin-top: 4px; display: block;">
+                        Nenhum arquivo selecionado ainda.
+                    </small>
+                </div>
+
+                <div class="filtro-campo">
+                    <label for="legenda-input" style="font-weight: 600; margin-bottom: 6px; display: block;">
+                        Legenda / Descrição da foto (opcional):
+                    </label>
+                    <input 
+                        type="text" 
+                        name="legenda" 
+                        id="legenda-input" 
+                        placeholder="Ex.: Abertura oficial, Mesa-redonda, Encerramento..." 
+                        class="campo-busca"
+                        style="width: 100%;"
+                    >
+                </div>
+
+                <div>
+                    <button type="submit" class="botao-novo" style="width: 100%; padding: 12px 20px; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <span>📤</span>
+                        <span>Fazer Upload para a Galeria</span>
+                    </button>
+                </div>
+
+            </div>
+        </form>
+    </div>
+
+    <!-- GRADE DE FOTOS DO EVENTO -->
+    {% if fotos %}
+        <div class="titulo-secao" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div>
+                <h2>Fotos Publicadas ({{ total_fotos_evento }})</h2>
+                <p>Clique em uma foto para ampliá-la em tela cheia.</p>
+            </div>
+        </div>
+
+        <div class="grade-galeria-organizador">
+            {% for foto in fotos %}
+                <div class="cartao-galeria-item">
+                    <div class="container-imagem-galeria" onclick="abrirLightbox('{{ foto.imagem_url|escapejs }}', '{{ foto.legenda|default:evento_atual.titulo|escapejs }}', '{{ foto.criado_em|slice:":10" }}')">
+                        <img src="{{ foto.imagem_url }}" alt="{{ foto.legenda|default:'Foto do evento' }}" loading="lazy">
+                        <div class="overlay-zoom">
+                            <span>🔍 Ampliar</span>
+                        </div>
+                    </div>
+
+                    <div class="corpo-foto-galeria">
+                        {% if foto.legenda %}
+                            <p class="legenda-foto" title="{{ foto.legenda }}">{{ foto.legenda }}</p>
+                        {% else %}
+                            <p class="legenda-foto vazia">Sem legenda</p>
+                        {% endif %}
+
+                        <div class="rodape-foto-galeria">
+                            <span class="data-foto">📅 {{ foto.criado_em|slice:":10" }}</span>
+                            
+                            <form action="{% url 'excluir_foto_galeria' foto.id %}" method="POST" style="display: inline;" onsubmit="return confirm('Deseja realmente excluir esta foto da galeria? Esta ação não pode ser desfeita.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="evento_id" value="{{ evento_selecionado_id }}">
+                                <button type="submit" class="botao-excluir-foto" title="Excluir esta foto">
+                                    🗑️ Excluir
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+    {% else %}
+
+        <div class="cartao-vazio">
+            <div class="icone-vazio">📷</div>
+            <h3>Nenhuma foto cadastrada para este evento</h3>
+            <p>Utilize o painel de upload acima para adicionar imagens e criar uma galeria para os participantes!</p>
+        </div>
+
+    {% endif %}
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <div class="icone-vazio">📅</div>
+        <h3>Você ainda não possui eventos cadastrados</h3>
+        <p>Cadastre um evento para poder gerenciar fotos e galerias de imagens.</p>
+        <div style="margin-top: 20px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Cadastrar Novo Evento</a>
+        </div>
+    </div>
+
+{% endif %}
+
+<!-- LIGHTBOX MODAL (VISUALIZADOR EM TELA CHEIA) -->
+<div id="modal-lightbox" class="lightbox-modal" style="display: none;" onclick="fecharLightbox(event)">
+    <div class="lightbox-conteudo" onclick="event.stopPropagation();">
+        <button type="button" class="lightbox-fechar" onclick="fecharLightbox()">✕</button>
+        <div class="lightbox-imagem-wrapper">
+            <img id="lightbox-img" src="" alt="Imagem ampliada">
+        </div>
+        <div class="lightbox-legenda-container">
+            <h4 id="lightbox-legenda" style="margin: 0; color: white; font-size: 15px;"></h4>
+            <span id="lightbox-data" style="color: #94a3b8; font-size: 12px;"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    function atualizarContadorArquivos(input) {
+        const contador = document.getElementById('contador-arquivos');
+        const total = input.files.length;
+        if (total === 0) {
+            contador.innerText = "Nenhum arquivo selecionado ainda.";
+            contador.style.color = "#64748b";
+        } else if (total === 1) {
+            contador.innerText = "✓ 1 arquivo selecionado: " + input.files[0].name;
+            contador.style.color = "#16a34a";
+        } else {
+            contador.innerText = "✓ " + total + " arquivos selecionados prontos para envio.";
+            contador.style.color = "#16a34a";
+        }
+    }
+
+    function abrirLightbox(url, legenda, data) {
+        document.getElementById('lightbox-img').src = url;
+        document.getElementById('lightbox-legenda').innerText = legenda || "Foto do Evento";
+        document.getElementById('lightbox-data').innerText = data ? "Enviada em: " + data : "";
+        document.getElementById('modal-lightbox').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function fecharLightbox() {
+        document.getElementById('modal-lightbox').style.display = 'none';
+        document.getElementById('lightbox-img').src = "";
+        document.body.style.overflow = 'auto';
+    }
+
+    // Fechar ao pressionar a tecla ESC
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            fecharLightbox();
+        }
+    });
+</script>
+
+{% endblock %}

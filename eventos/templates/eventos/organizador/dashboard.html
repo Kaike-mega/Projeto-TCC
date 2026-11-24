@@ -7,11 +7,17 @@
 {% block content %}
 
 <div class="boas-vindas">
-    <div>
-        <h2>Bem-vindo à área do organizador!</h2>
-        <p>
-            Gerencie seus eventos e acompanhe as inscrições dos participantes.
-        </p>
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+        <div>
+            <h2>Bem-vindo à área do organizador!</h2>
+            <p>
+                Gerencie seus eventos e acompanhe as inscrições dos participantes.
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Novo Evento</a>
+            <a href="{% url 'gerenciar_eventos' %}" class="botao-voltar">Gerenciar Eventos</a>
+        </div>
     </div>
 </div>
 
@@ -36,25 +42,72 @@
         <p>Eventos disponíveis na plataforma.</p>
     </div>
 
-    <div class="cartao-dashboard">
-        <div class="cartao-icone roxo">▧</div>
-        <h3>Inscrições</h3>
-        <strong>{{ total_inscricoes|default:0 }}</strong>
-        <p>Total de inscrições recebidas.</p>
-    </div>
+    <a href="{% url 'gerenciar_inscricoes' %}" style="text-decoration: none; color: inherit; display: block;">
+        <div class="cartao-dashboard" style="cursor: pointer;">
+            <div class="cartao-icone roxo">▧</div>
+            <h3>Inscrições</h3>
+            <strong>{{ total_inscricoes|default:0 }}</strong>
+            <p>Total de inscrições recebidas. <span style="color: #2d50d5; font-weight: bold;">Ver todas →</span></p>
+        </div>
+    </a>
 
-    <div class="cartao-dashboard">
-        <div class="cartao-icone azul">✓</div>
-        <h3>Participações</h3>
-        <strong>{{ total_participacoes|default:0 }}</strong>
-        <p>Presenças confirmadas.</p>
-    </div>
+    <a href="{% url 'controle_presenca' %}" style="text-decoration: none; color: inherit; display: block;">
+        <div class="cartao-dashboard" style="cursor: pointer;">
+            <div class="cartao-icone azul">✓</div>
+            <h3>Participações</h3>
+            <strong>{{ total_participacoes|default:0 }}</strong>
+            <p>Presenças confirmadas. <span style="color: #2d50d5; font-weight: bold;">Fazer chamada →</span></p>
+        </div>
+    </a>
+
+    <a href="{% url 'gerenciar_certificados' %}" style="text-decoration: none; color: inherit; display: block;">
+        <div class="cartao-dashboard" style="cursor: pointer;">
+            <div class="cartao-icone verde">🎓</div>
+            <h3>Certificados</h3>
+            <strong>{{ total_certificados|default:0 }}</strong>
+            <p>Certificados emitidos. <span style="color: #2d50d5; font-weight: bold;">Gerenciar →</span></p>
+        </div>
+    </a>
+
+    <a href="{% url 'gerenciar_galeria' %}" style="text-decoration: none; color: inherit; display: block;">
+        <div class="cartao-dashboard" style="cursor: pointer;">
+            <div class="cartao-icone roxo">▣</div>
+            <h3>Galeria de Fotos</h3>
+            <strong>{{ total_fotos|default:0 }}</strong>
+            <p>Fotos publicadas. <span style="color: #2d50d5; font-weight: bold;">Ver galeria →</span></p>
+        </div>
+    </a>
+
+    <a href="{% url 'consultar_avaliacoes' %}" style="text-decoration: none; color: inherit; display: block;">
+        <div class="cartao-dashboard" style="cursor: pointer;">
+            <div class="cartao-icone azul">☆</div>
+            <h3>Avaliações</h3>
+            <strong>{{ total_avaliacoes|default:0 }}</strong>
+            <p>
+                {% if media_avaliacoes %}
+                    Média: {{ media_avaliacoes }}/5 ★
+                {% else %}
+                    Nenhuma avaliação recebida.
+                {% endif %}
+                <span style="color: #2d50d5; font-weight: bold;">Consultar →</span>
+            </p>
+        </div>
+    </a>
 
 </div>
 
-<div class="titulo-secao">
-    <h2>Meus eventos</h2>
-    <p>Confira os eventos cadastrados por você.</p>
+<div class="titulo-secao" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2>Meus eventos</h2>
+        <p>Confira os eventos cadastrados por você.</p>
+    </div>
+    {% if eventos %}
+        <div>
+            <a href="{% url 'gerenciar_eventos' %}" style="color: #2d50d5; text-decoration: none; font-weight: bold; font-size: 14px;">
+                Ver todos os eventos ({{ total_eventos }}) →
+            </a>
+        </div>
+    {% endif %}
 </div>
 
 {% if eventos %}
@@ -72,15 +125,22 @@
                 </p>
 
                 <p>
-                    Data de início: {{ evento.data_inicio|date:"d/m/Y H:i" }}
+                    Data de início: {{ evento.data_inicio|slice:":10" }} {{ evento.data_inicio|slice:"11:16" }}
                 </p>
 
                 <p>
-                    Data de término: {{ evento.data_fim|date:"d/m/Y H:i" }}
+                    Data de término: {{ evento.data_fim|slice:":10" }} {{ evento.data_fim|slice:"11:16" }}
                 </p>
 
                 <p>
-                    Status: {{ evento.status }}
+                    Status:
+                    {% if evento.status == "PUBLICADO" %}
+                        <span class="badge-status badge-publicado">Publicado</span>
+                    {% elif evento.status == "RASCUNHO" %}
+                        <span class="badge-status badge-rascunho">Rascunho</span>
+                    {% else %}
+                        <span class="badge-status badge-outro">{{ evento.status }}</span>
+                    {% endif %}
                 </p>
 
                 <p>
@@ -92,6 +152,12 @@
                     Inscrições:
                     {{ evento.inscricoes|length }}
                 </p>
+
+                <div style="margin-top: 15px; padding-top: 12px; border-top: 1px solid #e5e9f1;">
+                    <a href="{% url 'editar_evento' evento.id %}" class="botao-acao botao-editar" style="display: inline-block;">
+                        ✏️ Editar evento
+                    </a>
+                </div>
 
             </div>
 
@@ -111,6 +177,10 @@
             Quando você cadastrar um evento,
             ele aparecerá nesta área.
         </p>
+
+        <div style="margin-top: 20px;">
+            <a href="{% url 'criar_evento' %}" class="botao-novo">+ Cadastrar Meu Primeiro Evento</a>
+        </div>
 
     </div>
 
