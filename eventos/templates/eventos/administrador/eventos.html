@@ -1,0 +1,97 @@
+
+{% extends "eventos/base.html" %}
+
+{% block content %}
+<div class="pagina-administrador">
+
+    <div class="cabecalho-pagina">
+        <h1>Gerenciar eventos</h1>
+        <p>Consulte e modere os eventos cadastrados na plataforma.</p>
+    </div>
+
+    {% if eventos %}
+        <div class="lista-eventos-admin">
+
+            {% for evento in eventos %}
+                <div class="card-evento-admin">
+
+                    <div class="evento-admin-info">
+                        <h3>{{ evento.titulo }}</h3>
+
+                        <p><strong>Local:</strong> {{ evento.local }}</p>
+
+                        <p>
+                            <strong>Organizador:</strong>
+                            {{ evento.organizador_nome }}
+                        </p>
+
+                        <p>
+                            <strong>E-mail:</strong>
+                            {{ evento.organizador_email }}
+                        </p>
+
+                        <p>
+                            <strong>Inscrições:</strong>
+                            {{ evento.total_inscricoes }}
+                        </p>
+
+                        <p>
+                            <strong>Data de início:</strong>
+                            {{ evento.data_inicio|date:"d/m/Y H:i" }}
+                        </p>
+                    </div>
+
+                    <div class="evento-admin-acoes">
+
+                        <span class="status-evento status-{{ evento.status|lower }}">
+                            {{ evento.status }}
+                        </span>
+
+                        <form method="POST">
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="evento_id"
+                                value="{{ evento.evento_id }}"
+                            >
+
+                            {% if evento.status == "PUBLICADO" %}
+                                <input
+                                    type="hidden"
+                                    name="status"
+                                    value="RASCUNHO"
+                                >
+
+                                <button type="submit" class="btn-status btn-rascunho">
+                                    Retirar publicação
+                                </button>
+                            {% else %}
+                                <input
+                                    type="hidden"
+                                    name="status"
+                                    value="PUBLICADO"
+                                >
+
+                                <button type="submit" class="btn-status btn-publicar">
+                                    Publicar evento
+                                </button>
+                            {% endif %}
+                        </form>
+
+                    </div>
+
+                </div>
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+        <div class="mensagem-vazia">
+            <h3>Nenhum evento encontrado</h3>
+            <p>Os eventos cadastrados aparecerão nesta página.</p>
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}

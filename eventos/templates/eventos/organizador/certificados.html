@@ -1,0 +1,145 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<section class="secao-certificados-organizador">
+
+    <div class="cabecalho-certificados">
+        <h1>Gerenciar Certificados</h1>
+        <p>Emita e acompanhe os certificados dos participantes.</p>
+    </div>
+
+    <div class="lista-certificados-organizador">
+
+        <h2>Participantes com presença confirmada</h2>
+
+        {% if inscricoes %}
+
+            {% for inscricao in inscricoes %}
+
+                <div class="card-certificado-organizador">
+
+                    <div class="dados-certificado">
+                        <h3>{{ inscricao.participante_nome }}</h3>
+
+                        <p>
+                            <strong>Evento:</strong>
+                            {{ inscricao.evento_titulo }}
+                        </p>
+
+                        <p>
+                            <strong>E-mail:</strong>
+                            {{ inscricao.participante_email|default:"Não informado" }}
+                        </p>
+                    </div>
+
+                    <div class="acoes-certificado">
+
+                        {% if inscricao.certificado_id %}
+
+                            {% if inscricao.revogado %}
+                                <span class="status-certificado revogado">
+                                    Revogado
+                                </span>
+                            {% else %}
+                                <span class="status-certificado emitido">
+                                    Emitido
+                                </span>
+
+                                {% if inscricao.link_certificado %}
+                                    <a
+                                        href="{{ inscricao.link_certificado }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="botao-visualizar-certificado"
+                                    >
+                                        Visualizar PDF
+                                    </a>
+                                {% endif %}
+
+                                <form method="POST">
+                                    {% csrf_token %}
+
+                                    <input
+                                        type="hidden"
+                                        name="acao"
+                                        value="revogar"
+                                    >
+
+                                    <input
+                                        type="hidden"
+                                        name="certificado_id"
+                                        value="{{ inscricao.certificado_id }}"
+                                    >
+
+                                    <input
+                                        type="text"
+                                        name="motivo"
+                                        placeholder="Motivo da revogação"
+                                        required
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        class="botao-revogar-certificado"
+                                    >
+                                        Revogar
+                                    </button>
+                                </form>
+                            {% endif %}
+
+                        {% else %}
+
+                            <span class="status-certificado pendente">
+                                Não emitido
+                            </span>
+
+                            <form method="POST">
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="acao"
+                                    value="emitir"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="inscricao_id"
+                                    value="{{ inscricao.inscricao_id }}"
+                                >
+
+                                <button
+                                    type="submit"
+                                    class="botao-emitir-certificado"
+                                >
+                                    Emitir certificado
+                                </button>
+                            </form>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="certificados-vazios">
+                <h3>Nenhum participante elegível</h3>
+                <p>
+                    Os participantes aparecerão aqui depois que
+                    suas presenças forem confirmadas.
+                </p>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}

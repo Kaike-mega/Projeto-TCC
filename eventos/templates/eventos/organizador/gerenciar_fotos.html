@@ -1,0 +1,130 @@
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<div class="secao-gerenciar-fotos">
+
+    <div class="cabecalho-pagina">
+        <h1>Gerenciar Fotos</h1>
+        <p>Publique fotos dos seus eventos na galeria dos participantes.</p>
+    </div>
+
+    <div class="formulario-fotos">
+
+        <h2>Publicar nova foto</h2>
+
+        {% if eventos %}
+
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <label for="evento_id">Selecione o evento</label>
+
+                <select name="evento_id" id="evento_id" required>
+                    <option value="">Escolha um evento</option>
+
+                    {% for evento in eventos %}
+                        <option value="{{ evento.id }}">
+                            {{ evento.titulo }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+                <label for="imagem">Imagem</label>
+
+                <input
+                    type="file"
+                    name="imagem"
+                    id="imagem"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                >
+
+                <small>Formatos aceitos: JPG, PNG e WEBP. Máximo: 5 MB.</small>
+
+                <label for="legenda">Legenda</label>
+
+                <textarea
+                    name="legenda"
+                    id="legenda"
+                    rows="3"
+                    placeholder="Escreva uma legenda para a foto..."
+                ></textarea>
+
+                <label for="data_foto">Data da foto</label>
+
+                <input
+                    type="date"
+                    name="data_foto"
+                    id="data_foto"
+                >
+
+                <button type="submit">
+                    Publicar foto
+                </button>
+
+            </form>
+
+        {% else %}
+
+            <p>Você ainda não possui eventos cadastrados.</p>
+
+        {% endif %}
+
+    </div>
+
+    <div class="fotos-publicadas">
+
+        <h2>Fotos cadastradas</h2>
+
+        {% if fotos %}
+
+            <div class="grade-galeria">
+
+                {% for foto in fotos %}
+
+                    <div class="card-foto">
+
+                        <img
+                            src="{{ foto.url_imagem }}"
+                            alt="{{ foto.legenda|default:'Foto do evento' }}"
+                            loading="lazy"
+                        >
+
+                        <div class="informacoes-foto">
+
+                            <h3>{{ foto.eventos.titulo }}</h3>
+
+                            {% if foto.legenda %}
+                                <p>{{ foto.legenda }}</p>
+                            {% endif %}
+
+                            {% if foto.data_foto %}
+                                <small>
+                                    Data: {{ foto.data_foto|date:"d/m/Y" }}
+                                </small>
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+
+            <div class="galeria-vazia">
+                <h3>Nenhuma foto cadastrada</h3>
+                <p>As fotos publicadas aparecerão aqui.</p>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

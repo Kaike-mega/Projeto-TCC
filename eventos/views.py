@@ -1,16 +1,22 @@
 import requests
+import uuid
+import io
 
-from django.conf import settings
-from django.contrib import messages
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from django.shortcuts import render, redirect
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
 from django.http import HttpResponse
+from django.contrib import messages
 from django.utils import timezone
-<<<<<<< HEAD
-=======
+from django.conf import settings
+from django.http import Http404
+from urllib.parse import quote
+from datetime import datetime
 from io import BytesIO
 from PIL import Image
-
->>>>>>> adc4cc3 (adicionando outras)
 
 
 def login(request):
@@ -651,9 +657,1713 @@ def meu_perfil(request):
     except requests.RequestException:
         messages.error(request, "Não foi possível conectar ao Supabase.")
         perfil = {}
-
+            
     return render(
         request,
         "eventos/perfil.html",
         {"perfil": perfil},
+    )
+
+
+def meus_eventos(request):
+    papel = request.session.get("papel")
+
+    if papel != "PARTICIPANTE":
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_eventos = f"{settings.SUPABASE_URL}/rest/v1/eventos"
+    url_inscricoes = f"{settings.SUPABASE_URL}/rest/v1/inscricoes"
+
+    try:
+        resposta_inscricoes = requests.get(
+            url_inscricoes,
+            headers=headers,
+            params={
+                "select": "id,evento_id,status,inscrito_em,eventos(id,titulo,local,data_inicio,data_fim,imagem_capa_url)",
+                "participante_id": f"eq.{usuario_id}",
+                "order": "inscrito_em.desc",
+            },
+            timeout=15,
+        )
+
+        if resposta_inscricoes.status_code != 200:
+            messages.error(request, "Não foi possível carregar suas inscrições.")
+            return redirect("painel_participante")
+
+        inscricoes = resposta_inscricoes.json()
+
+        ids_inscritos = {
+            inscricao["evento_id"]
+            for inscricao in inscricoes
+        }
+
+        if request.method == "POST":
+            evento_id = request.POST.get("evento_id", "").strip()
+
+            if not evento_id.isdigit():
+                messages.error(request, "Evento inválido.")
+                return redirect("meus_eventos")
+
+            if int(evento_id) in ids_inscritos:
+                messages.warning(request, "Você já está inscrito neste evento.")
+                return redirect("meus_eventos")
+
+            resposta_evento = requests.get(
+                url_eventos,
+                headers=headers,
+                params={
+                    "select": "id",
+                    "id": f"eq.{evento_id}",
+                    "status": "eq.PUBLICADO",
+                },
+                timeout=15,
+            )
+
+            if resposta_evento.status_code != 200:
+                messages.error(request, "Não foi possível verificar o evento.")
+                return redirect("meus_eventos")
+
+            if not resposta_evento.json():
+                messages.error(request, "Este evento não está disponível.")
+                return redirect("meus_eventos")
+
+            resposta_cadastro = requests.post(
+                url_inscricoes,
+                headers={
+                    **headers,
+                    "Prefer": "return=minimal",
+                },
+                json={
+                    "evento_id": int(evento_id),
+                    "participante_id": usuario_id,
+                },
+                timeout=15,
+            )
+
+            if resposta_cadastro.status_code in [200, 201, 204]:
+                messages.success(request, "Inscrição realizada com sucesso!")
+            else:
+                messages.error(
+                    request,
+                    "Não foi possível realizar a inscrição."
+                )
+
+            return redirect("meus_eventos")
+
+        resposta_eventos = requests.get(
+            url_eventos,
+            headers=headers,
+            params={
+                "select": "id,titulo,descricao,local,data_inicio,data_fim,tipo,limite_vagas,imagem_capa_url",
+                "status": "eq.PUBLICADO",
+                "order": "data_inicio.asc",
+            },
+            timeout=15,
+        )
+
+        if resposta_eventos.status_code != 200:
+            messages.error(request, "Não foi possível carregar os eventos.")
+            eventos_disponiveis = []
+        else:
+            todos_eventos = resposta_eventos.json()
+
+            eventos_disponiveis = [
+                evento
+                for evento in todos_eventos
+                if evento["id"] not in ids_inscritos
+            ]
+
+        return render(
+            request,
+            "eventos/participante/meus_eventos.html",
+            {
+                "eventos_disponiveis": eventos_disponiveis,
+                "inscricoes": inscricoes,
+            },
+        )
+
+    except requests.RequestException:
+        messages.error(request, "Erro de comunicação com o Supabase.")
+        return redirect("painel_participante")
+
+def detalhes_evento(request, evento_id):
+    papel = request.session.get("papel")
+
+    if papel != "PARTICIPANTE":
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_eventos = f"{settings.SUPABASE_URL}/rest/v1/eventos"
+
+    try:
+        resposta = requests.get(
+            url_eventos,
+            headers=headers,
+            params={
+                "select": "id,titulo,descricao,local,data_inicio,data_fim,tipo,limite_vagas,imagem_capa_url,status",
+                "id": f"eq.{evento_id}",
+                "status": "eq.PUBLICADO",
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code != 200:
+            messages.error(request, "Não foi possível carregar os detalhes do evento.")
+            return redirect("meus_eventos")
+
+        eventos_encontrados = resposta.json()
+
+        if not eventos_encontrados:
+            raise Http404("Evento não encontrado.")
+
+        evento = eventos_encontrados[0]
+
+        return render(
+            request,
+            "eventos/participante/detalhes_evento.html",
+            {"evento": evento},
+        )
+
+    except requests.RequestException:
+        messages.error(request, "Erro de comunicação com o Supabase.")
+        return redirect("meus_eventos")
+
+def meus_certificados(request):
+    papel = request.session.get("papel")
+
+    if papel != "PARTICIPANTE":
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url = f"{settings.SUPABASE_URL}/rest/v1/certificados"
+
+    try:
+        resposta = requests.get(
+            url,
+            headers=headers,
+            params={
+                "select": (
+                    "id,codigo_validacao,arquivo_url,emitido_em,"
+                    "revogado,inscricoes!inner("
+                    "id,participante_id,evento_id,"
+                    "eventos(id,titulo,data_inicio)"
+                    ")"
+                ),
+                "inscricoes.participante_id": f"eq.{usuario_id}",
+                "revogado": "eq.false",
+                "order": "emitido_em.desc",
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar seus certificados."
+            )
+            certificados = []
+        else:
+            certificados = resposta.json()
+
+        return render(
+            request,
+            "eventos/participante/certificados.html",
+            {
+                "certificados": certificados,
+                "total_certificados": len(certificados),
+            },
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Erro de comunicação com o Supabase."
+        )
+
+        return render(
+            request,
+            "eventos/participante/certificados.html",
+            {
+                "certificados": [],
+                "total_certificados": 0,
+            },
+        )
+
+def minhas_avaliacoes(request):
+    papel = request.session.get("papel")
+
+    if papel != "PARTICIPANTE":
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_inscricoes = f"{settings.SUPABASE_URL}/rest/v1/inscricoes"
+    url_avaliacoes = f"{settings.SUPABASE_URL}/rest/v1/avaliacoes"
+
+    # Enviar uma avaliação
+    if request.method == "POST":
+        inscricao_id = request.POST.get("inscricao_id")
+        nota = request.POST.get("nota")
+        comentario = request.POST.get("comentario", "").strip()
+
+        try:
+            inscricao_id = int(inscricao_id)
+            nota = int(nota)
+
+            if nota < 1 or nota > 5:
+                messages.error(request, "A nota deve estar entre 1 e 5.")
+                return redirect("minhas_avaliacoes")
+
+            # Confere se a inscrição pertence ao usuário
+            resposta_inscricao = requests.get(
+                url_inscricoes,
+                headers=headers,
+                params={
+                    "select": "id,presenca_confirmada",
+                    "id": f"eq.{inscricao_id}",
+                    "participante_id": f"eq.{usuario_id}",
+                    "presenca_confirmada": "eq.true",
+                },
+                timeout=15
+            )
+
+            if resposta_inscricao.status_code != 200:
+                messages.error(request, "Não foi possível verificar a inscrição.")
+                return redirect("minhas_avaliacoes")
+
+            inscricoes_encontradas = resposta_inscricao.json()
+
+            if not inscricoes_encontradas:
+                messages.error(
+                    request,
+                    "Você só pode avaliar eventos em que sua presença foi confirmada."
+                )
+                return redirect("minhas_avaliacoes")
+
+            # Verifica se já existe uma avaliação
+            resposta_existente = requests.get(
+                url_avaliacoes,
+                headers=headers,
+                params={
+                    "select": "id",
+                    "inscricao_id": f"eq.{inscricao_id}",
+                },
+                timeout=15
+            )
+
+            if resposta_existente.status_code != 200:
+                messages.error(request, "Não foi possível verificar suas avaliações.")
+                return redirect("minhas_avaliacoes")
+
+            if resposta_existente.json():
+                messages.warning(request, "Você já avaliou este evento.")
+                return redirect("minhas_avaliacoes")
+
+            # Salva a avaliação
+            resposta = requests.post(
+                url_avaliacoes,
+                headers={
+                    **headers,
+                    "Prefer": "return=minimal",
+                },
+                json={
+                    "inscricao_id": inscricao_id,
+                    "nota": nota,
+                    "comentario": comentario or None,
+                },
+                timeout=15
+            )
+
+            if resposta.status_code in (200, 201, 204):
+                messages.success(request, "Avaliação enviada com sucesso!")
+            else:
+                messages.error(
+                    request,
+                    "Não foi possível enviar a avaliação. Verifique as permissões do banco."
+                )
+
+        except (ValueError, TypeError):
+            messages.error(request, "Os dados informados são inválidos.")
+
+        except requests.RequestException:
+            messages.error(request, "Não foi possível conectar ao banco de dados.")
+
+        return redirect("minhas_avaliacoes")
+
+    # Busca inscrições com presença confirmada
+    try:
+        resposta = requests.get(
+            url_inscricoes,
+            headers=headers,
+            params={
+                "select": (
+                    "id,evento_id,presenca_confirmada,"
+                    "eventos(id,titulo,data_inicio,local)"
+                ),
+                "participante_id": f"eq.{usuario_id}",
+                "presenca_confirmada": "eq.true",
+                "order": "inscrito_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta.status_code != 200:
+            messages.error(request, "Não foi possível carregar suas avaliações.")
+            inscricoes = []
+        else:
+            inscricoes = resposta.json()
+
+            # Busca avaliações já registradas
+            for inscricao in inscricoes:
+                resposta_avaliacao = requests.get(
+                    url_avaliacoes,
+                    headers=headers,
+                    params={
+                        "select": "id,nota,comentario,criado_em",
+                        "inscricao_id": f"eq.{inscricao['id']}",
+                    },
+                    timeout=15
+                )
+
+                if resposta_avaliacao.status_code == 200:
+                    resultados = resposta_avaliacao.json()
+                    inscricao["avaliacao"] = (
+                        resultados[0] if resultados else None
+                    )
+                else:
+                    inscricao["avaliacao"] = None
+
+    except requests.RequestException:
+        messages.error(request, "Erro ao conectar ao banco de dados.")
+        inscricoes = []
+
+    return render(
+        request,
+        "eventos/participante/avaliacoes.html",
+        {
+            "inscricoes": inscricoes,
+        }
+    )
+
+def galeria_eventos(request):
+    papel = request.session.get("papel")
+
+    if papel != "PARTICIPANTE":
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_inscricoes = f"{settings.SUPABASE_URL}/rest/v1/inscricoes"
+    url_fotos = f"{settings.SUPABASE_URL}/rest/v1/fotos_evento"
+
+    # Nome do bucket criado no Supabase Storage
+    bucket = "fotos-eventos"
+
+    try:
+        # Busca os eventos nos quais o participante está inscrito
+        resposta_inscricoes = requests.get(
+            url_inscricoes,
+            headers=headers,
+            params={
+                "select": "evento_id,eventos(id,titulo,data_inicio)",
+                "participante_id": f"eq.{usuario_id}",
+                "order": "inscrito_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta_inscricoes.status_code != 200:
+            messages.error(request, "Não foi possível carregar seus eventos.")
+
+            return render(
+                request,
+                "eventos/participante/galeria.html",
+                {"fotos": []}
+            )
+
+        inscricoes = resposta_inscricoes.json()
+
+        # Obtém os IDs dos eventos
+        ids_eventos = list({
+            inscricao["evento_id"]
+            for inscricao in inscricoes
+            if inscricao.get("evento_id") is not None
+        })
+
+        fotos = []
+
+        if ids_eventos:
+            ids_formatados = ",".join(str(id) for id in ids_eventos)
+
+            resposta_fotos = requests.get(
+                url_fotos,
+                headers=headers,
+                params={
+                    "select": (
+                        "id,evento_id,caminho_arquivo,"
+                        "legenda,data_foto,criada_em,"
+                        "eventos(id,titulo)"
+                    ),
+                    "evento_id": f"in.({ids_formatados})",
+                    "publicada": "eq.true",
+                    "order": "criada_em.desc",
+                },
+                timeout=15
+            )
+
+            if resposta_fotos.status_code != 200:
+                messages.error(request, "Não foi possível carregar as fotos.")
+            else:
+                fotos = resposta_fotos.json()
+
+                # Monta o endereço público de cada imagem
+                for foto in fotos:
+                    caminho = foto["caminho_arquivo"].lstrip("/")
+
+                    caminho_codificado = quote(caminho, safe="/")
+
+                    foto["url_imagem"] = (
+                        f"{settings.SUPABASE_URL}/storage/v1/object/public/"
+                        f"{bucket}/{caminho_codificado}"
+                    )
+
+    except requests.RequestException:
+        messages.error(request, "Erro ao conectar ao Supabase.")
+        fotos = []
+
+    return render(
+        request,
+        "eventos/participante/galeria.html",
+        {
+            "fotos": fotos,
+            "total_fotos": len(fotos),
+        }
+    )
+
+def gerenciar_fotos_evento(request):
+    papel = request.session.get("papel")
+
+    if papel not in ["ORGANIZADOR", "ADMINISTRADOR"]:
+        return redirect("painel")
+
+    acesso = verificar_acesso(request, papel)
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_eventos = f"{settings.SUPABASE_URL}/rest/v1/eventos"
+    url_fotos = f"{settings.SUPABASE_URL}/rest/v1/fotos_evento"
+
+    bucket = "fotos-eventos"
+
+    try:
+        # Busca somente os eventos do organizador conectado
+        parametros_eventos = {
+            "select": "id,titulo,data_inicio,status",
+            "order": "criado_em.desc",
+        }
+
+        if papel == "ORGANIZADOR":
+            parametros_eventos["organizador_id"] = f"eq.{usuario_id}"
+
+        resposta_eventos = requests.get(
+            url_eventos,
+            headers=headers,
+            params=parametros_eventos,
+            timeout=15
+        )
+
+        if resposta_eventos.status_code != 200:
+            messages.error(request, "Não foi possível carregar os eventos.")
+            eventos = []
+        else:
+            eventos = resposta_eventos.json()
+
+        # Envio de uma nova foto
+        if request.method == "POST":
+            evento_id = request.POST.get("evento_id", "").strip()
+            legenda = request.POST.get("legenda", "").strip()
+            data_foto = request.POST.get("data_foto") or None
+            imagem = request.FILES.get("imagem")
+
+            if not evento_id.isdigit():
+                messages.error(request, "Selecione um evento válido.")
+                return redirect("gerenciar_fotos_evento")
+
+            if not imagem:
+                messages.error(request, "Selecione uma imagem.")
+                return redirect("gerenciar_fotos_evento")
+
+            if imagem.size > 5 * 1024 * 1024:
+                messages.error(request, "A imagem deve ter no máximo 5 MB.")
+                return redirect("gerenciar_fotos_evento")
+
+            # Confere se o evento pertence ao organizador
+            parametros_validacao = {
+                "select": "id",
+                "id": f"eq.{evento_id}",
+            }
+
+            if papel == "ORGANIZADOR":
+                parametros_validacao["organizador_id"] = f"eq.{usuario_id}"
+
+            resposta_validacao = requests.get(
+                url_eventos,
+                headers=headers,
+                params=parametros_validacao,
+                timeout=15
+            )
+
+            if (
+                resposta_validacao.status_code != 200
+                or not resposta_validacao.json()
+            ):
+                messages.error(
+                    request,
+                    "Você não tem permissão para enviar fotos para esse evento."
+                )
+                return redirect("gerenciar_fotos_evento")
+
+            # Valida o conteúdo real da imagem
+            try:
+                imagem.seek(0)
+
+                imagem_pil = Image.open(imagem)
+                formato = imagem_pil.format
+                imagem_pil.verify()
+
+                if formato not in ["JPEG", "PNG", "WEBP"]:
+                    raise ValueError("Formato não permitido.")
+
+                extensoes = {
+                    "JPEG": "jpg",
+                    "PNG": "png",
+                    "WEBP": "webp",
+                }
+
+                extensao = extensoes[formato]
+
+            except Exception:
+                messages.error(
+                    request,
+                    "Arquivo inválido. Envie uma imagem JPG, PNG ou WEBP."
+                )
+                return redirect("gerenciar_fotos_evento")
+
+            imagem.seek(0)
+
+            # Gera um nome único para o arquivo
+            nome_arquivo = f"{uuid.uuid4().hex}.{extensao}"
+            caminho_arquivo = f"{evento_id}/{nome_arquivo}"
+
+            # Envia a imagem para o Supabase Storage
+            url_storage = (
+                f"{settings.SUPABASE_URL}/storage/v1/object/"
+                f"{bucket}/{caminho_arquivo}"
+            )
+
+            resposta_upload = requests.post(
+                url_storage,
+                headers={
+                    **headers,
+                    "Content-Type": imagem.content_type or "application/octet-stream",
+                },
+                data=imagem.read(),
+                timeout=30
+            )
+
+            if resposta_upload.status_code not in (200, 201):
+                messages.error(
+                    request,
+                    "Não foi possível enviar a imagem para o armazenamento."
+                )
+                return redirect("gerenciar_fotos_evento")
+
+            # Registra a foto na tabela
+            resposta_foto = requests.post(
+                url_fotos,
+                headers={
+                    **headers,
+                    "Prefer": "return=minimal",
+                },
+                json={
+                    "evento_id": int(evento_id),
+                    "enviada_por": usuario_id,
+                    "caminho_arquivo": caminho_arquivo,
+                    "legenda": legenda or None,
+                    "data_foto": data_foto,
+                    "publicada": True,
+                },
+                timeout=15
+            )
+
+            if resposta_foto.status_code in (200, 201, 204):
+                messages.success(request, "Foto publicada com sucesso!")
+            else:
+                messages.error(
+                    request,
+                    "A imagem foi enviada, mas não foi possível registrá-la na galeria. "
+                    "Verifique as permissões da tabela fotos_evento."
+                )
+
+            return redirect("gerenciar_fotos_evento")
+
+        # Busca fotos dos eventos do organizador
+        fotos = []
+
+        ids_eventos = [str(evento["id"]) for evento in eventos]
+
+        if ids_eventos:
+            resposta_fotos = requests.get(
+                url_fotos,
+                headers=headers,
+                params={
+                    "select": (
+                        "id,evento_id,caminho_arquivo,legenda,"
+                        "data_foto,criada_em,eventos(id,titulo)"
+                    ),
+                    "evento_id": f"in.({','.join(ids_eventos)})",
+                    "order": "criada_em.desc",
+                },
+                timeout=15
+            )
+
+            if resposta_fotos.status_code == 200:
+                fotos = resposta_fotos.json()
+
+                for foto in fotos:
+                    caminho = foto["caminho_arquivo"]
+
+                    foto["url_imagem"] = (
+                        f"{settings.SUPABASE_URL}/storage/v1/object/public/"
+                        f"{bucket}/{caminho}"
+                    )
+            else:
+                messages.error(request, "Não foi possível carregar as fotos.")
+
+    except requests.RequestException:
+        messages.error(request, "Erro ao conectar ao Supabase.")
+        eventos = []
+        fotos = []
+
+    return render(
+        request,
+        "eventos/organizador/gerenciar_fotos.html",
+        {
+            "eventos": eventos,
+            "fotos": fotos,
+        }
+    )
+
+def gerenciar_eventos(request):
+    acesso = verificar_acesso(request, "ORGANIZADOR")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url = f"{settings.SUPABASE_URL}/rest/v1/eventos"
+
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+
+        try:
+            evento_id = request.POST.get("evento_id")
+
+            # Publicar ou voltar para rascunho
+            if acao in ["publicar", "rascunho"]:
+                novo_status = (
+                    "PUBLICADO" if acao == "publicar" else "RASCUNHO"
+                )
+
+                resposta = requests.patch(
+                    url,
+                    headers=headers,
+                    params={
+                        "id": f"eq.{evento_id}",
+                        "organizador_id": f"eq.{usuario_id}",
+                    },
+                    json={
+                        "status": novo_status,
+                        "atualizado_em": timezone.now().isoformat(),
+                    },
+                    timeout=15
+                )
+
+                if resposta.status_code in (200, 204):
+                    messages.success(
+                        request,
+                        "Status do evento atualizado com sucesso."
+                    )
+                else:
+                    messages.error(
+                        request,
+                        "Não foi possível atualizar o evento."
+                    )
+
+            # Excluir evento
+            elif acao == "excluir":
+                resposta = requests.delete(
+                    url,
+                    headers=headers,
+                    params={
+                        "id": f"eq.{evento_id}",
+                        "organizador_id": f"eq.{usuario_id}",
+                    },
+                    timeout=15
+                )
+
+                if resposta.status_code in (200, 204):
+                    messages.success(
+                        request,
+                        "Evento excluído com sucesso."
+                    )
+                else:
+                    messages.error(
+                        request,
+                        "Não foi possível excluir o evento. "
+                        "Verifique se existem inscrições ou outros registros vinculados."
+                    )
+
+            # Cadastrar evento
+            elif acao == "cadastrar":
+                titulo = request.POST.get("titulo", "").strip()
+                descricao = request.POST.get("descricao", "").strip()
+                local = request.POST.get("local", "").strip()
+                data_inicio = request.POST.get("data_inicio", "")
+                data_fim = request.POST.get("data_fim", "")
+                tipo = request.POST.get("tipo", "").strip() or "OUTRO"
+                limite_vagas = request.POST.get("limite_vagas", "").strip()
+                imagem_capa_url = request.POST.get(
+                    "imagem_capa_url", ""
+                ).strip()
+
+                if not titulo or not local or not data_inicio:
+                    messages.error(
+                        request,
+                        "Preencha o título, local e data de início."
+                    )
+                    return redirect("gerenciar_eventos")
+
+                inicio = timezone.make_aware(
+                    datetime.fromisoformat(data_inicio),
+                    timezone.get_current_timezone()
+                )
+
+                fim = None
+
+                if data_fim:
+                    fim = timezone.make_aware(
+                        datetime.fromisoformat(data_fim),
+                        timezone.get_current_timezone()
+                    )
+
+                    if fim <= inicio:
+                        messages.error(
+                            request,
+                            "A data de término deve ser posterior à data de início."
+                        )
+                        return redirect("gerenciar_eventos")
+
+                vagas = int(limite_vagas) if limite_vagas else None
+
+                if vagas is not None and vagas <= 0:
+                    messages.error(
+                        request,
+                        "O limite de vagas deve ser maior que zero."
+                    )
+                    return redirect("gerenciar_eventos")
+
+                dados_evento = {
+                    "titulo": titulo,
+                    "descricao": descricao or None,
+                    "local": local,
+                    "data_inicio": inicio.isoformat(),
+                    "data_fim": fim.isoformat() if fim else None,
+                    "tipo": tipo,
+                    "limite_vagas": vagas,
+                    "imagem_capa_url": imagem_capa_url or None,
+                    "status": "RASCUNHO",
+                    "organizador_id": usuario_id,
+                }
+
+                resposta = requests.post(
+                    url,
+                    headers={
+                        **headers,
+                        "Prefer": "return=minimal",
+                    },
+                    json=dados_evento,
+                    timeout=15
+                )
+
+                if resposta.status_code in (200, 201, 204):
+                    messages.success(
+                        request,
+                        "Evento cadastrado como rascunho com sucesso!"
+                    )
+                else:
+                    messages.error(
+                        request,
+                        "Não foi possível cadastrar o evento. "
+                        "Verifique as permissões do Supabase."
+                    )
+
+            else:
+                messages.error(request, "Ação inválida.")
+
+        except (ValueError, TypeError):
+            messages.error(
+                request,
+                "Confira os valores informados, especialmente datas e vagas."
+            )
+
+        except requests.RequestException:
+            messages.error(
+                request,
+                "Não foi possível conectar ao Supabase."
+            )
+
+        return redirect("gerenciar_eventos")
+
+    # Listar eventos do organizador
+    try:
+        resposta = requests.get(
+            url,
+            headers=headers,
+            params={
+                "select": (
+                    "id,titulo,descricao,local,data_inicio,"
+                    "data_fim,tipo,limite_vagas,status,"
+                    "imagem_capa_url,criado_em"
+                ),
+                "organizador_id": f"eq.{usuario_id}",
+                "order": "criado_em.desc",
+            },
+            timeout=15
+        )
+
+        if resposta.status_code == 200:
+            eventos = resposta.json()
+        else:
+            eventos = []
+            messages.error(
+                request,
+                "Não foi possível carregar seus eventos."
+            )
+
+    except requests.RequestException:
+        eventos = []
+        messages.error(
+            request,
+            "Erro ao conectar ao Supabase."
+        )
+
+    return render(
+        request,
+        "eventos/organizador/gerenciar_eventos.html",
+        {
+            "eventos": eventos,
+            "total_eventos": len(eventos),
+        }
+    )
+
+def editar_evento(request, evento_id):
+    acesso = verificar_acesso(request, "ORGANIZADOR")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url = f"{settings.SUPABASE_URL}/rest/v1/eventos"
+
+    parametros = {
+        "select": "*",
+        "id": f"eq.{evento_id}",
+        "organizador_id": f"eq.{usuario_id}",
+    }
+
+    try:
+        if request.method == "POST":
+            titulo = request.POST.get("titulo", "").strip()
+            descricao = request.POST.get("descricao", "").strip()
+            local = request.POST.get("local", "").strip()
+            data_inicio = request.POST.get("data_inicio", "")
+            data_fim = request.POST.get("data_fim", "")
+            tipo = request.POST.get("tipo", "").strip() or "OUTRO"
+            limite_vagas = request.POST.get("limite_vagas", "").strip()
+            imagem_capa_url = request.POST.get(
+                "imagem_capa_url", ""
+            ).strip()
+
+            if not titulo or not local or not data_inicio:
+                messages.error(
+                    request,
+                    "Preencha o título, local e data de início."
+                )
+                return redirect("editar_evento", evento_id=evento_id)
+
+            inicio = timezone.make_aware(
+                datetime.fromisoformat(data_inicio),
+                timezone.get_current_timezone()
+            )
+
+            fim = None
+
+            if data_fim:
+                fim = timezone.make_aware(
+                    datetime.fromisoformat(data_fim),
+                    timezone.get_current_timezone()
+                )
+
+                if fim <= inicio:
+                    messages.error(
+                        request,
+                        "A data de término deve ser posterior à data de início."
+                    )
+                    return redirect("editar_evento", evento_id=evento_id)
+
+            vagas = int(limite_vagas) if limite_vagas else None
+
+            if vagas is not None and vagas <= 0:
+                messages.error(
+                    request,
+                    "O limite de vagas deve ser maior que zero."
+                )
+                return redirect("editar_evento", evento_id=evento_id)
+
+            dados = {
+                "titulo": titulo,
+                "descricao": descricao or None,
+                "local": local,
+                "data_inicio": inicio.isoformat(),
+                "data_fim": fim.isoformat() if fim else None,
+                "tipo": tipo,
+                "limite_vagas": vagas,
+                "imagem_capa_url": imagem_capa_url or None,
+                "atualizado_em": timezone.now().isoformat(),
+            }
+
+            resposta = requests.patch(
+                url,
+                headers=headers,
+                params={
+                    "id": f"eq.{evento_id}",
+                    "organizador_id": f"eq.{usuario_id}",
+                },
+                json=dados,
+                timeout=15
+            )
+
+            if resposta.status_code in (200, 204):
+                messages.success(
+                    request,
+                    "Evento atualizado com sucesso!"
+                )
+                return redirect("gerenciar_eventos")
+
+            messages.error(
+                request,
+                "Não foi possível atualizar o evento."
+            )
+
+        resposta = requests.get(
+            url,
+            headers=headers,
+            params=parametros,
+            timeout=15
+        )
+
+        if resposta.status_code != 200 or not resposta.json():
+            raise Http404("Evento não encontrado.")
+
+        evento = resposta.json()[0]        
+        evento["data_inicio_form"] = timezone.localtime(
+            datetime.fromisoformat(
+                evento["data_inicio"].replace("Z", "+00:00")
+                )
+        ).strftime("%Y-%m-%dT%H:%M")
+        
+        evento["data_fim_form"] = ""
+        
+        if evento.get("data_fim"):
+            evento["data_fim_form"] = timezone.localtime(
+                datetime.fromisoformat(
+                    evento["data_fim"].replace("Z", "+00:00")
+                )
+            ).strftime("%Y-%m-%dT%H:%M")
+
+        return render(
+            request,
+            "eventos/organizador/editar_evento.html",
+            {
+                "evento": evento,
+            }
+        )
+
+    except (ValueError, TypeError):
+        messages.error(request, "Confira os dados informados.")
+        return redirect("editar_evento", evento_id=evento_id)
+
+    except requests.RequestException:
+        messages.error(request, "Erro ao conectar ao Supabase.")
+        return redirect("gerenciar_eventos")
+
+    
+def gerenciar_inscricoes(request):
+    acesso = verificar_acesso(request, "ORGANIZADOR")
+    if acesso:
+        return acesso
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_rpc = f"{settings.SUPABASE_URL}/rest/v1/rpc/"
+
+    if request.method == "POST":
+        try:
+            inscricao_id = int(request.POST.get("inscricao_id", ""))
+            valor_presenca = request.POST.get("presenca")
+
+            if valor_presenca not in ["true", "false"]:
+                messages.error(request, "Ação de presença inválida.")
+                return redirect("gerenciar_inscricoes")
+
+            resposta = requests.post(
+                url_rpc + "confirmar_presenca_inscricao",
+                headers=headers,
+                json={
+                    "p_inscricao_id": inscricao_id,
+                    "p_presenca": valor_presenca == "true",
+                },
+                timeout=15,
+            )
+
+            resposta.raise_for_status()
+
+            if valor_presenca == "true":
+                messages.success(request, "Presença confirmada com sucesso.")
+            else:
+                messages.success(request, "Confirmação de presença desfeita.")
+
+            return redirect("gerenciar_inscricoes")
+
+        except ValueError:
+            messages.error(request, "Identificador de inscrição inválido.")
+            return redirect("gerenciar_inscricoes")
+
+        except requests.exceptions.RequestException:
+            messages.error(
+                request,
+                "Não foi possível atualizar a presença."
+            )
+            return redirect("gerenciar_inscricoes")
+
+    try:
+        resposta = requests.post(
+            url_rpc + "listar_inscricoes_organizador",
+            headers=headers,
+            json={},
+            timeout=15,
+        )
+
+        resposta.raise_for_status()
+        inscricoes = resposta.json()
+
+        for inscricao in inscricoes:
+            inscricao["inscrito_em_formatado"] = "Data não disponível"
+
+            if inscricao.get("inscrito_em"):
+                try:
+                    data = datetime.fromisoformat(
+                        inscricao["inscrito_em"].replace("Z", "+00:00")
+                    )
+
+                    inscricao["inscrito_em_formatado"] = timezone.localtime(
+                        data
+                    ).strftime("%d/%m/%Y às %H:%M")
+
+                except (ValueError, TypeError):
+                    pass
+
+    except requests.exceptions.RequestException:
+        inscricoes = []
+        messages.error(
+            request,
+            "Não foi possível carregar as inscrições."
+        )
+
+    return render(
+        request,
+        "eventos/organizador/inscricoes.html",
+        {
+            "inscricoes": inscricoes,
+            "total_inscricoes": len(inscricoes),
+        },
+    )
+
+
+def gerenciar_certificados_evento(request):
+    acesso = verificar_acesso(request, "ORGANIZADOR")
+    if acesso:
+        return acesso
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    url_rpc = f"{settings.SUPABASE_URL}/rest/v1/rpc/"
+    url_rest = f"{settings.SUPABASE_URL}/rest/v1/"
+
+    # Ações de emissão e revogação
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+
+        try:
+            inscricao_id = int(request.POST.get("inscricao_id", "0"))
+            certificado_id = int(request.POST.get("certificado_id", "0"))
+
+            if acao == "revogar":
+                motivo = request.POST.get("motivo", "").strip()
+
+                resposta = requests.post(
+                    url_rpc + "revogar_certificado_organizador",
+                    headers=headers,
+                    json={
+                        "p_certificado_id": certificado_id,
+                        "p_motivo": motivo,
+                    },
+                    timeout=20,
+                )
+                resposta.raise_for_status()
+
+                messages.success(request, "Certificado revogado com sucesso.")
+                return redirect("gerenciar_certificados_evento")
+
+            elif acao == "emitir":
+                # Consultar inscrições elegíveis do organizador
+                resposta = requests.post(
+                    url_rpc + "listar_certificados_organizador",
+                    headers=headers,
+                    json={},
+                    timeout=20,
+                )
+                resposta.raise_for_status()
+
+                inscricoes = resposta.json()
+
+                inscricao = next(
+                    (
+                        item for item in inscricoes
+                        if item["inscricao_id"] == inscricao_id
+                    ),
+                    None,
+                )
+
+                if not inscricao:
+                    messages.error(
+                        request,
+                        "Inscrição não encontrada ou sem presença confirmada."
+                    )
+                    return redirect("gerenciar_certificados_evento")
+
+                if inscricao.get("certificado_id"):
+                    messages.error(
+                        request,
+                        "Esta inscrição já possui um certificado cadastrado."
+                    )
+                    return redirect("gerenciar_certificados_evento")
+
+                codigo = str(uuid.uuid4())
+                nome_arquivo = f"{uuid.uuid4()}.pdf"
+                caminho = f"{inscricao['evento_id']}/{nome_arquivo}"
+
+                # Gerar o PDF em memória
+                arquivo_pdf = io.BytesIO()
+
+                documento = SimpleDocTemplate(
+                    arquivo_pdf,
+                    pagesize=A4,
+                    rightMargin=60,
+                    leftMargin=60,
+                    topMargin=80,
+                    bottomMargin=60,
+                )
+
+                estilos = getSampleStyleSheet()
+
+                titulo = ParagraphStyle(
+                    "TituloCertificado",
+                    parent=estilos["Title"],
+                    alignment=TA_CENTER,
+                    fontSize=25,
+                    leading=32,
+                    spaceAfter=35,
+                )
+
+                texto_centralizado = ParagraphStyle(
+                    "TextoCertificado",
+                    parent=estilos["Normal"],
+                    alignment=TA_CENTER,
+                    fontSize=14,
+                    leading=24,
+                )
+
+                from xml.sax.saxutils import escape
+
+                nome = escape(
+                    str(inscricao.get("participante_nome") or "Participante")
+                )
+                evento = escape(
+                    str(inscricao.get("evento_titulo") or "Evento acadêmico")
+                )
+
+                conteudo = [
+                    Spacer(1, 70),
+                    Paragraph("CERTIFICADO", titulo),
+                    Paragraph(
+                        "Certificamos que",
+                        texto_centralizado
+                    ),
+                    Spacer(1, 20),
+                    Paragraph(
+                        f"<b>{nome}</b>",
+                        texto_centralizado
+                    ),
+                    Spacer(1, 20),
+                    Paragraph(
+                        f"participou do evento <b>{evento}</b>, "
+                        "com presença confirmada pela organização.",
+                        texto_centralizado
+                    ),
+                    Spacer(1, 45),
+                    Paragraph(
+                        f"Código de validação: {codigo}",
+                        texto_centralizado
+                    ),
+                ]
+
+                documento.build(conteudo)
+                arquivo_pdf.seek(0)
+
+                # Enviar PDF para o Storage privado
+                headers_storage = {
+                    "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": "application/pdf",
+                    "x-upsert": "false",
+                }
+
+                upload = requests.post(
+                    f"{settings.SUPABASE_URL}/storage/v1/object/"
+                    f"certificados/{caminho}",
+                    headers=headers_storage,
+                    data=arquivo_pdf.getvalue(),
+                    timeout=30,
+                )
+                upload.raise_for_status()
+
+                # Registrar certificado no banco
+                try:
+                    resposta = requests.post(
+                        url_rest + "certificados",
+                        headers={
+                            **headers,
+                            "Prefer": "return=representation",
+                        },
+                        json={
+                            "inscricao_id": inscricao_id,
+                            "codigo_validacao": codigo,
+                            "arquivo_url": caminho,
+                            "revogado": False,
+                        },
+                        timeout=20,
+                    )
+                    resposta.raise_for_status()
+
+                except requests.exceptions.RequestException:
+                    # Remover o arquivo se não conseguir registrar no banco
+                    requests.delete(
+                        f"{settings.SUPABASE_URL}/storage/v1/object/"
+                        f"certificados/{caminho}",
+                        headers=headers_storage,
+                        timeout=20,
+                    )
+                    raise
+
+                messages.success(
+                    request,
+                    "Certificado gerado e registrado com sucesso."
+                )
+                return redirect("gerenciar_certificados_evento")
+
+            else:
+                messages.error(request, "Ação inválida.")
+                return redirect("gerenciar_certificados_evento")
+
+        except ValueError:
+            messages.error(request, "Identificador inválido.")
+            return redirect("gerenciar_certificados_evento")
+
+        except requests.exceptions.RequestException as erro:
+            messages.error(
+                request,
+                "Não foi possível concluir a operação no Supabase. "
+                "Verifique as permissões e tente novamente."
+            )
+            return redirect("gerenciar_certificados_evento")
+
+    # Carregar inscrições elegíveis e certificados existentes
+    try:
+        resposta = requests.post(
+            url_rpc + "listar_certificados_organizador",
+            headers=headers,
+            json={},
+            timeout=20,
+        )
+        resposta.raise_for_status()
+
+        inscricoes = resposta.json()
+
+        # Gerar links temporários para os PDFs existentes
+        for inscricao in inscricoes:
+            inscricao["link_certificado"] = None
+
+            caminho = inscricao.get("arquivo_url")
+
+            if caminho and inscricao.get("certificado_id"):
+                assinatura = requests.post(
+                    f"{settings.SUPABASE_URL}/storage/v1/object/"
+                    f"sign/certificados/{caminho}",
+                    headers=headers,
+                    json={"expiresIn": 3600},
+                    timeout=20,
+                )
+
+                if assinatura.ok:
+                    dados = assinatura.json()
+                    link = dados.get("signedURL")
+
+                    if link:
+                        if link.startswith("/"):
+                            link = settings.SUPABASE_URL + link
+                        inscricao["link_certificado"] = link
+
+    except requests.exceptions.RequestException:
+        inscricoes = []
+        messages.error(
+            request,
+            "Não foi possível carregar os certificados."
+        )
+
+    return render(
+        request,
+        "eventos/organizador/certificados.html",
+        {
+            "inscricoes": inscricoes,
+        },
+    )
+
+def validar_certificado(request):
+    resultado = None
+    codigo = ""
+
+    if request.method == "GET":
+        codigo = request.GET.get("codigo", "").strip()
+
+        if codigo:
+            try:
+                # Verificar formato do UUID
+                codigo = str(uuid.UUID(codigo))
+
+                headers = {
+                    "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                    "Content-Type": "application/json",
+                }
+
+                resposta = requests.post(
+                    f"{settings.SUPABASE_URL}/rest/v1/rpc/validar_certificado",
+                    headers=headers,
+                    json={"p_codigo": codigo},
+                    timeout=15,
+                )
+
+                resposta.raise_for_status()
+                dados = resposta.json()
+
+                if dados:
+                    resultado = dados[0]
+
+                    if resultado.get("emitido_em"):
+                        data = datetime.fromisoformat(
+                            resultado["emitido_em"].replace("Z", "+00:00")
+                        )
+                        resultado["emitido_em_formatado"] = (
+                            timezone.localtime(data).strftime("%d/%m/%Y")
+                        )
+
+            except ValueError:
+                resultado = {
+                    "valido": False,
+                    "mensagem": "O código informado não possui um formato válido.",
+                }
+
+            except requests.exceptions.RequestException:
+                resultado = {
+                    "valido": False,
+                    "mensagem": "Não foi possível consultar o certificado. Tente novamente.",
+                }
+
+    return render(
+        request,
+        "eventos/validar_certificado.html",
+        {
+            "codigo": codigo,
+            "resultado": resultado,
+        },
+    )
+
+
+def gerenciar_eventos_administrador(request):
+    acesso = verificar_acesso(request, "ADMINISTRADOR")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    if request.method == "POST":
+        evento_id = request.POST.get("evento_id")
+        novo_status = request.POST.get("status")
+
+        if novo_status not in ["RASCUNHO", "PUBLICADO"]:
+            messages.error(request, "Status inválido.")
+            return redirect("gerenciar_eventos_administrador")
+
+        try:
+            resposta = requests.post(
+                f"{settings.SUPABASE_URL}/rest/v1/rpc/moderar_evento_administrador",
+                headers=headers,
+                json={
+                    "p_evento_id": evento_id,
+                    "p_novo_status": novo_status,
+                },
+                timeout=15,
+            )
+            resposta.raise_for_status()
+
+            messages.success(request, "Status do evento atualizado.")
+
+        except requests.exceptions.RequestException:
+            messages.error(
+                request,
+                "Não foi possível atualizar o evento. Verifique sua conexão e tente novamente."
+            )
+
+        return redirect("gerenciar_eventos_administrador")
+
+    eventos = []
+
+    try:
+        resposta = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/listar_eventos_administrador",
+            headers=headers,
+            json={},
+            timeout=15,
+        )
+        resposta.raise_for_status()
+        eventos = resposta.json()
+
+    except requests.exceptions.RequestException:
+        messages.error(request, "Não foi possível carregar os eventos.")
+
+    return render(
+        request,
+        "eventos/administrador/eventos.html",
+        {"eventos": eventos},
+    )
+
+
+def configuracoes_administrador(request):
+    acesso = verificar_acesso(request, "ADMINISTRADOR")
+
+    if acesso:
+        return acesso
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    total_usuarios = 0
+    total_eventos = 0
+    total_participantes = 0
+    total_organizadores = 0
+    total_administradores = 0
+    total_publicados = 0
+    total_rascunhos = 0
+
+    try:
+        resposta_usuarios = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/listar_usuarios_administrador",
+            headers=headers,
+            json={},
+            timeout=15,
+        )
+        resposta_usuarios.raise_for_status()
+        usuarios = resposta_usuarios.json()
+
+        total_usuarios = len(usuarios)
+
+        for usuario in usuarios:
+            papel = usuario.get("papel")
+
+            if papel == "PARTICIPANTE":
+                total_participantes += 1
+            elif papel == "ORGANIZADOR":
+                total_organizadores += 1
+            elif papel == "ADMINISTRADOR":
+                total_administradores += 1
+
+        resposta_eventos = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/listar_eventos_administrador",
+            headers=headers,
+            json={},
+            timeout=15,
+        )
+        resposta_eventos.raise_for_status()
+        eventos = resposta_eventos.json()
+
+        total_eventos = len(eventos)
+
+        for evento in eventos:
+            if evento.get("status") == "PUBLICADO":
+                total_publicados += 1
+            elif evento.get("status") == "RASCUNHO":
+                total_rascunhos += 1
+
+    except requests.exceptions.RequestException:
+        messages.error(
+            request,
+            "Não foi possível carregar todas as informações da plataforma."
+        )
+
+    contexto = {
+        "total_usuarios": total_usuarios,
+        "total_eventos": total_eventos,
+        "total_participantes": total_participantes,
+        "total_organizadores": total_organizadores,
+        "total_administradores": total_administradores,
+        "total_publicados": total_publicados,
+        "total_rascunhos": total_rascunhos,
+    }
+
+    return render(
+        request,
+        "eventos/administrador/configuracoes.html",
+        contexto,
     )

@@ -1,0 +1,118 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<section class="secao-inscricoes">
+
+    <div class="cabecalho-inscricoes">
+        <h1>Gerenciar Inscrições</h1>
+        <p>Visualize os participantes e confirme suas presenças.</p>
+    </div>
+
+    <div class="resumo-inscricoes">
+        <h2>{{ total_inscricoes }}</h2>
+        <p>Inscrições nos seus eventos</p>
+    </div>
+
+    <div class="tabela-inscricoes">
+
+        <h2>Participantes inscritos</h2>
+
+        {% if inscricoes %}
+
+        <div class="tabela-responsiva">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Participante</th>
+                        <th>E-mail</th>
+                        <th>Evento</th>
+                        <th>Data da inscrição</th>
+                        <th>Presença</th>
+                        <th>Ação</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for inscricao in inscricoes %}
+                    <tr>
+                        <td>{{ inscricao.participante_nome }}</td>
+
+                        <td>{{ inscricao.participante_email|default:"Não informado" }}</td>
+
+                        <td>{{ inscricao.evento_titulo }}</td>
+
+                        <td>{{ inscricao.inscrito_em_formatado }}</td>
+
+                        <td>
+                            {% if inscricao.presenca_confirmada %}
+                                <span class="presenca-confirmada">
+                                    Confirmada
+                                </span>
+                            {% else %}
+                                <span class="presenca-pendente">
+                                    Pendente
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <form method="POST">
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="inscricao_id"
+                                    value="{{ inscricao.inscricao_id }}"
+                                >
+
+                                {% if inscricao.presenca_confirmada %}
+                                    <input
+                                        type="hidden"
+                                        name="presenca"
+                                        value="false"
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        class="botao-desfazer-presenca"
+                                    >
+                                        Desfazer
+                                    </button>
+                                {% else %}
+                                    <input
+                                        type="hidden"
+                                        name="presenca"
+                                        value="true"
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        class="botao-confirmar-presenca"
+                                    >
+                                        Confirmar
+                                    </button>
+                                {% endif %}
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+
+        <div class="inscricoes-vazias">
+            <h3>Nenhuma inscrição encontrada</h3>
+            <p>Quando alguém se inscrever nos seus eventos, aparecerá aqui.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}

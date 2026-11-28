@@ -1,0 +1,143 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Meus Eventos | ALKG{% endblock %}
+
+{% block page_title %}Meus Eventos{% endblock %}
+
+{% block content %}
+
+<section class="secao-eventos">
+
+    <h2>Eventos disponíveis</h2>
+    <p>Confira os eventos publicados e faça sua inscrição.</p>
+
+    <div class="lista-eventos">
+
+        {% for evento in eventos_disponiveis %}
+
+            <article class="card-evento">
+
+                {% if evento.imagem_capa_url %}
+                    <img
+                        src="{{ evento.imagem_capa_url }}"
+                        alt="Imagem do evento"
+                        class="imagem-evento"
+                    >
+                {% endif %}
+
+                <div class="conteudo-evento">
+
+                    <h3>{{ evento.titulo }}</h3>
+
+                    <p>{{ evento.descricao|default:"Sem descrição disponível." }}</p>
+
+                    <p>
+                        <strong>Local:</strong>
+                        {{ evento.local|default:"Não informado" }}
+                    </p>
+
+                    <p>
+                        <strong>Início:</strong>
+                        {{ evento.data_inicio|date:"d/m/Y H:i" }}
+                    </p>
+
+                    <p>
+                        <strong>Encerramento:</strong>
+                        {{ evento.data_fim|date:"d/m/Y H:i" }}
+                    </p>
+
+                    <p>
+                        <strong>Tipo:</strong>
+                        {{ evento.tipo|default:"Não informado" }}
+                    </p>
+
+                    <a
+                    href="{% url 'detalhes_evento' evento.id %}"
+                    class="voltar-eventos"
+                    >
+                    Ver detalhes do evento →
+                    </a>
+
+                    <form method="POST">
+                        {% csrf_token %}
+
+                        <input
+                            type="hidden"
+                            name="evento_id"
+                            value="{{ evento.id }}"
+                        >
+
+                        <button type="submit" class="botao-inscricao">
+                            Inscrever-se
+                        </button>
+                    </form>
+
+                </div>
+
+            </article>
+
+        {% empty %}
+
+            <p>Não existem eventos disponíveis no momento.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+<hr>
+
+<section class="secao-eventos">
+
+    <h2>Minhas inscrições</h2>
+
+    <div class="lista-eventos">
+
+        {% for inscricao in inscricoes %}
+
+            <article class="card-evento">
+
+                {% if inscricao.eventos.imagem_capa_url %}
+                    <img
+                        src="{{ inscricao.eventos.imagem_capa_url }}"
+                        alt="Imagem do evento"
+                        class="imagem-evento"
+                    >
+                {% endif %}
+
+                <div class="conteudo-evento">
+
+                    <h3>{{ inscricao.eventos.titulo }}</h3>
+
+                    <p>
+                        <strong>Local:</strong>
+                        {{ inscricao.eventos.local|default:"Não informado" }}
+                    </p>
+
+                    <p>
+                        <strong>Data:</strong>
+                        {{ inscricao.eventos.data_inicio|date:"d/m/Y H:i" }}
+                    </p>
+
+                    <p>
+                        <strong>Status da inscrição:</strong>
+                        {{ inscricao.status|default:"Aguardando atualização" }}
+                    </p>
+
+                </div>
+
+            </article>
+
+        {% empty %}
+
+            <p>Você ainda não realizou nenhuma inscrição.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

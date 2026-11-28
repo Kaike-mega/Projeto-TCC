@@ -1,0 +1,123 @@
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<div class="secao-avaliacoes">
+
+    <div class="cabecalho-pagina">
+        <h1>Minhas Avaliações</h1>
+        <p>Avalie os eventos dos quais você participou.</p>
+    </div>
+
+    {% if inscricoes %}
+
+        <div class="lista-avaliacoes">
+
+            {% for inscricao in inscricoes %}
+
+                <div class="card-avaliacao">
+
+                    <div class="informacoes-evento">
+                        <h2>{{ inscricao.eventos.titulo }}</h2>
+
+                        <p>
+                            Local: {{ inscricao.eventos.local|default:"Não informado" }}
+                        </p>
+
+                        <p>
+                            Data:
+                            {{ inscricao.eventos.data_inicio|date:"d/m/Y H:i" }}
+                        </p>
+                    </div>
+
+                    {% if inscricao.avaliacao %}
+
+                        <div class="avaliacao-realizada">
+                            <h3>Avaliação enviada</h3>
+
+                            <p>
+                                Nota:
+                                <strong>{{ inscricao.avaliacao.nota }}/5</strong>
+                            </p>
+
+                            {% if inscricao.avaliacao.comentario %}
+                                <p>
+                                    Comentário:
+                                    {{ inscricao.avaliacao.comentario }}
+                                </p>
+                            {% endif %}
+
+                            <small>
+                                Enviada em:
+                                {{ inscricao.avaliacao.criado_em|date:"d/m/Y" }}
+                            </small>
+                        </div>
+
+                    {% else %}
+
+                        <form method="POST" class="form-avaliacao">
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="inscricao_id"
+                                value="{{ inscricao.id }}"
+                            >
+
+                            <label for="nota-{{ inscricao.id }}">
+                                Sua nota (de 1 a 5)
+                            </label>
+
+                            <select
+                                name="nota"
+                                id="nota-{{ inscricao.id }}"
+                                required
+                            >
+                                <option value="">Selecione uma nota</option>
+                                <option value="1">1 - Muito ruim</option>
+                                <option value="2">2 - Ruim</option>
+                                <option value="3">3 - Regular</option>
+                                <option value="4">4 - Bom</option>
+                                <option value="5">5 - Excelente</option>
+                            </select>
+
+                            <label for="comentario-{{ inscricao.id }}">
+                                Comentário (opcional)
+                            </label>
+
+                            <textarea
+                                name="comentario"
+                                id="comentario-{{ inscricao.id }}"
+                                rows="3"
+                                placeholder="Conte como foi sua experiência..."
+                            ></textarea>
+
+                            <button type="submit">
+                                Enviar avaliação
+                            </button>
+
+                        </form>
+
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="avaliacoes-vazias">
+            <h2>Nenhum evento disponível</h2>
+            <p>
+                Os eventos aparecerão aqui depois que sua presença
+                for confirmada pelo organizador.
+            </p>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

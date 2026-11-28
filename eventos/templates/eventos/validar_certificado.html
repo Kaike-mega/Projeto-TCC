@@ -1,0 +1,81 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<section class="pagina-validacao">
+
+    <div class="card-validacao">
+
+        <div class="icone-validacao">✓</div>
+
+        <h1>Validar Certificado</h1>
+
+        <p>
+            Informe o código de autenticidade presente no certificado
+            para verificar sua validade.
+        </p>
+
+        <form method="GET">
+            <label for="codigo">Código de validação</label>
+
+            <input
+                type="text"
+                id="codigo"
+                name="codigo"
+                value="{{ codigo }}"
+                placeholder="Cole o código do certificado"
+                required
+            >
+
+            <button type="submit">
+                Verificar certificado
+            </button>
+        </form>
+
+        {% if resultado %}
+
+            <div class="resultado-validacao
+                {% if resultado.valido %}resultado-valido
+                {% else %}resultado-invalido{% endif %}">
+
+                <h2>
+                    {% if resultado.valido %}
+                        Certificado válido
+                    {% else %}
+                        Certificado não validado
+                    {% endif %}
+                </h2>
+
+                <p>{{ resultado.mensagem }}</p>
+
+                {% if resultado.valido %}
+
+                    <div class="dados-validacao">
+                        <p>
+                            <strong>Participante:</strong>
+                            {{ resultado.participante_nome }}
+                        </p>
+
+                        <p>
+                            <strong>Evento:</strong>
+                            {{ resultado.evento_titulo }}
+                        </p>
+
+                        <p>
+                            <strong>Data de emissão:</strong>
+                            {{ resultado.emitido_em_formatado }}
+                        </p>
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}

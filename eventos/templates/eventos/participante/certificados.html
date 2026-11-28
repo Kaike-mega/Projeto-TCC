@@ -1,0 +1,89 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Meus Certificados | ALKG{% endblock %}
+
+{% block page_title %}Meus Certificados{% endblock %}
+
+{% block content %}
+
+<section class="secao-certificados">
+
+    <div class="resumo-certificados">
+        <div>
+            <h2>Meus Certificados</h2>
+            <p>Consulte os certificados emitidos em seu nome.</p>
+        </div>
+
+        <div class="contador-certificados">
+            <strong>{{ total_certificados }}</strong>
+            <span>Certificados disponíveis</span>
+        </div>
+    </div>
+
+    <div class="lista-certificados">
+
+        {% for certificado in certificados %}
+
+            <article class="card-certificado">
+
+                <div class="icone-certificado">
+                    <span>▤</span>
+                </div>
+
+                <div class="informacoes-certificado">
+
+                    <h3>
+                        {{ certificado.inscricoes.eventos.titulo|default:"Evento não identificado" }}
+                    </h3>
+
+                    <p>
+                        <strong>Data de emissão:</strong>
+                        {{ certificado.emitido_em|date:"d/m/Y" }}
+                    </p>
+
+                    <p>
+                        <strong>Código de validação:</strong>
+                        {{ certificado.codigo_validacao }}
+                    </p>
+
+                    {% if certificado.arquivo_url %}
+                        <a
+                            href="{{ certificado.arquivo_url }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="botao-certificado"
+                        >
+                            Visualizar certificado
+                        </a>
+                    {% else %}
+                        <span class="certificado-indisponivel">
+                            Arquivo ainda não disponível
+                        </span>
+                    {% endif %}
+
+                </div>
+
+            </article>
+
+        {% empty %}
+
+            <div class="certificados-vazios">
+                <h3>Nenhum certificado disponível</h3>
+                <p>
+                    Quando um certificado for emitido para uma de suas
+                    inscrições, ele aparecerá nesta página.
+                </p>
+
+                <a href="{% url 'meus_eventos' %}">
+                    Ver meus eventos
+                </a>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

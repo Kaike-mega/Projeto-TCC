@@ -30,76 +30,134 @@
 
         <nav class="navegacao">
 
-            <a href="{% url 'painel_participante' %}" class="item-menu ativo">
-                <span>▦</span>
-                Dashboard
+            <a href="{% url 'painel_participante' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'painel_participante' %}ativo{% endif %}">
+            <span>▦</span>
+            Dashboard
+            </a>
+            
+            <a href="{% url 'meus_eventos' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'meus_eventos' %}ativo{% endif %}">
+            <span>▣</span>
+            Meus Eventos
+            </a>
+            
+            <a href="{% url 'meus_certificados' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'meus_certificados' %}ativo{% endif %}">
+            <span>▤</span>
+            Certificados
             </a>
 
-            <span class="item-menu"><span>▤</span>Meus Eventos</span>
-            <span class="item-menu"><span>▧</span>Certificados</span>
-            <span class="item-menu"><span>☆</span>Avaliações</span>
-            <span class="item-menu"><span>▣</span>Galeria</span>
+            <a href="{% url 'minhas_avaliacoes' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'minhas_avaliacoes' %}ativo{% endif %}">
+            <span>★</span>
+            Avaliações
+            </a>
+
+            <a href="{% url 'galeria_eventos' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'galeria_eventos' %}ativo{% endif %}">
+            <span>▧</span>
+            Galeria
+            </a>
 
             <div class="separador-menu"></div>
 
-            <a href="{% url 'meu_perfil' %}" class="item-menu">
-                <span>♙</span>
-                Meu Perfil
+            <a href="{% url 'meu_perfil' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'meu_perfil' %}ativo{% endif %}">
+            <span>♙</span>
+            Meu Perfil
             </a>
+            
             <span class="item-menu"><span>⚙</span>Configurações</span>
 
         </nav>
 
     {% elif request.session.papel == "ORGANIZADOR" %}
 
-        <div class="menu-identificacao">
-            <span>ÁREA DO ORGANIZADOR</span>
-        </div>
+    <div class="menu-identificacao">
+        <span>ÁREA DO ORGANIZADOR</span>
+    </div>
 
-        <nav class="navegacao">
+    <nav class="navegacao">
 
-            <a href="{% url 'painel_organizador' %}" class="item-menu ativo">
-                <span>▦</span>
-                Dashboard
-            </a>
+        <a href="{% url 'painel_organizador' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'painel_organizador' %}ativo{% endif %}">
+        <span>▦</span>
+        Dashboard
+        </a>
 
-            <span class="item-menu"><span>▤</span>Meus Eventos</span>
-            <span class="item-menu"><span>♙</span>Inscrições</span>
-            <span class="item-menu"><span>▧</span>Certificados</span>
+        <a href="{% url 'gerenciar_eventos' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_eventos' or request.resolver_match.url_name == 'editar_evento' %}ativo{% endif %}">
+        <span>▦</span>
+        Meus Eventos
+        </a>
 
-            <div class="separador-menu"></div>
+        <a href="{% url 'gerenciar_inscricoes' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_inscricoes' %}ativo{% endif %}">
+        <span>♙</span>
+        Inscrições
+        </a>
 
-            <a href="{% url 'meu_perfil' %}" class="item-menu">
-                <span>♙</span>
-                Meu Perfil
-            </a>
-            <span class="item-menu"><span>⚙</span>Configurações</span>
+        <a href="{% url 'gerenciar_fotos_evento' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_fotos_evento' %}ativo{% endif %}">
+        <span>▧</span>
+        Gerenciar Fotos
+        </a>
 
-        </nav>
+        <a href="{% url 'gerenciar_certificados_evento' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_certificados_evento' %}ativo{% endif %}">
+        <span>▧</span>
+        Certificados
+        </a>
+
+        <div class="separador-menu"></div>
+
+        <a href="{% url 'meu_perfil' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'meu_perfil' %}ativo{% endif %}">
+        <span>♙</span>
+        Meu Perfil
+        </a>
+
+        <span class="item-menu">
+            <span>⚙</span>
+            Configurações
+        </span>
+
+    </nav>
 
     {% elif request.session.papel == "ADMINISTRADOR" %}
 
-        <div class="menu-identificacao">
-            <span>ÁREA ADMINISTRATIVA</span>
-        </div>
+    <div class="menu-identificacao">
+        <span>ÁREA ADMINISTRATIVA</span>
+    </div>
 
-        <nav class="navegacao">
+    <nav class="navegacao">
 
-            <a href="{% url 'painel_administrador' %}" class="item-menu ativo">
-                <span>▦</span>
-                Dashboard
-            </a>
+        <a href="{% url 'painel_administrador' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'painel_administrador' %}ativo{% endif %}">
+        <span>▦</span>
+        Dashboard
+        </a>
 
-            <a href="{% url 'gerenciar_usuarios' %}" class="item-menu">
-                <span>♙</span>
-                Gerenciar usuários
-            </a>
+        <a href="{% url 'gerenciar_usuarios' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_usuarios' %}ativo{% endif %}">
+        <span>♙</span>
+        Gerenciar usuários
+        </a>
 
-            <span class="item-menu"><span>▤</span>Eventos</span>
-            <span class="item-menu"><span>⚙</span>Configurações</span>
+        <a href="{% url 'gerenciar_eventos_administrador' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'gerenciar_eventos_administrador' %}ativo{% endif %}">
+        <span>▤</span>
+        Gerenciar eventos
+        </a>
+        
+        <a href="{% url 'configuracoes_administrador' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'configuracoes_administrador' %}ativo{% endif %}">
+        <span>⚙</span>
+        Configurações
+        </a>
 
-        </nav>
-
+    </nav>
     {% endif %}
 
     <div class="menu-rodape">

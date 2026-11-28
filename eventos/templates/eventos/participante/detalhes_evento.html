@@ -1,0 +1,79 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Detalhes do Evento | ALKG{% endblock %}
+
+{% block page_title %}Detalhes do Evento{% endblock %}
+
+{% block content %}
+
+<section class="detalhes-evento">
+
+    <a href="{% url 'meus_eventos' %}" class="voltar-eventos">
+        ← Voltar para Meus Eventos
+    </a>
+
+    {% if evento.imagem_capa_url %}
+        <img
+            src="{{ evento.imagem_capa_url }}"
+            alt="Imagem de capa do evento"
+            class="capa-detalhes-evento"
+        >
+    {% endif %}
+
+    <div class="conteudo-detalhes-evento">
+
+        <h2>{{ evento.titulo }}</h2>
+
+        <p class="descricao-detalhes">
+            {{ evento.descricao|default:"Nenhuma descrição disponível." }}
+        </p>
+
+        <div class="informacoes-evento">
+
+            <p>
+                <strong>Local:</strong>
+                {{ evento.local|default:"Não informado" }}
+            </p>
+
+            <p>
+                <strong>Data de início:</strong>
+                {{ evento.data_inicio|date:"d/m/Y H:i" }}
+            </p>
+
+            <p>
+                <strong>Data de encerramento:</strong>
+                {{ evento.data_fim|date:"d/m/Y H:i" }}
+            </p>
+
+            <p>
+                <strong>Tipo:</strong>
+                {{ evento.tipo|default:"Não informado" }}
+            </p>
+
+            <p>
+                <strong>Limite de vagas:</strong>
+                {{ evento.limite_vagas|default:"Não informado" }}
+            </p>
+
+        </div>
+
+        <form method="POST" action="{% url 'meus_eventos' %}">
+            {% csrf_token %}
+
+            <input
+                type="hidden"
+                name="evento_id"
+                value="{{ evento.id }}"
+            >
+
+            <button type="submit" class="botao-inscricao">
+                Realizar inscrição
+            </button>
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

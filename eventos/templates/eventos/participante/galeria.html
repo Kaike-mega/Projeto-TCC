@@ -1,0 +1,68 @@
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<div class="secao-galeria">
+
+    <div class="cabecalho-pagina">
+        <h1>Galeria de Fotos</h1>
+        <p>Confira os registros dos eventos em que você participou.</p>
+    </div>
+
+    <div class="resumo-galeria">
+        <strong>{{ total_fotos }}</strong>
+        <span>Fotos disponíveis</span>
+    </div>
+
+    {% if fotos %}
+
+        <div class="grade-galeria">
+
+            {% for foto in fotos %}
+
+                <div class="card-foto">
+
+                    <img
+                        src="{{ foto.url_imagem }}"
+                        alt="{{ foto.legenda|default:'Foto do evento' }}"
+                        loading="lazy"
+                    >
+
+                    <div class="informacoes-foto">
+
+                        <h3>{{ foto.eventos.titulo }}</h3>
+
+                        {% if foto.legenda %}
+                            <p>{{ foto.legenda }}</p>
+                        {% endif %}
+
+                        {% if foto.data_foto %}
+                            <small>
+                                Data: {{ foto.data_foto|date:"d/m/Y" }}
+                            </small>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="galeria-vazia">
+            <h2>Nenhuma foto disponível</h2>
+
+            <p>
+                Ainda não existem fotos publicadas nos eventos
+                em que você está inscrito.
+            </p>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

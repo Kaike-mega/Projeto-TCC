@@ -1,0 +1,240 @@
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<div class="secao-gerenciar-eventos">
+
+    <div class="cabecalho-pagina">
+        <h1>Meus Eventos</h1>
+        <p>Cadastre e gerencie os eventos que você organiza.</p>
+    </div>
+
+    <div class="resumo-eventos">
+        <strong>{{ total_eventos }}</strong>
+        <span>Eventos cadastrados</span>
+    </div>
+
+    <div class="formulario-evento">
+
+        <h2>Cadastrar novo evento</h2>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <input type="hidden" name="acao" value="cadastrar">
+
+            <label for="titulo">Título do evento *</label>
+            <input
+                type="text"
+                name="titulo"
+                id="titulo"
+                maxlength="255"
+                required
+            >
+
+            <label for="descricao">Descrição</label>
+            <textarea
+                name="descricao"
+                id="descricao"
+                rows="4"
+            ></textarea>
+
+            <label for="local">Local *</label>
+            <input
+                type="text"
+                name="local"
+                id="local"
+                required
+            >
+
+            <label for="data_inicio">Data de início *</label>
+            <input
+                type="datetime-local"
+                name="data_inicio"
+                id="data_inicio"
+                required
+            >
+
+            <label for="data_fim">Data de término</label>
+            <input
+                type="datetime-local"
+                name="data_fim"
+                id="data_fim"
+            >
+
+            <label for="tipo">Tipo do evento</label>
+            <input
+                type="text"
+                name="tipo"
+                id="tipo"
+                value="OUTRO"
+                placeholder="Ex.: PALESTRA, WORKSHOP..."
+            >
+
+            <label for="limite_vagas">Limite de vagas</label>
+            <input
+                type="number"
+                name="limite_vagas"
+                id="limite_vagas"
+                min="1"
+            >
+
+            <label for="imagem_capa_url">URL da imagem de capa</label>
+            <input
+                type="url"
+                name="imagem_capa_url"
+                id="imagem_capa_url"
+                placeholder="https://..."
+            >
+
+            <button type="submit">
+                Cadastrar evento
+            </button>
+
+            <small>
+                O evento será cadastrado inicialmente como rascunho.
+            </small>
+
+        </form>
+
+    </div>
+
+    <div class="lista-meus-eventos">
+
+        <h2>Eventos cadastrados</h2>
+
+        {% if eventos %}
+
+            {% for evento in eventos %}
+
+                <div class="card-meu-evento">
+
+                    <div class="dados-meu-evento">
+
+                        <h3>{{ evento.titulo }}</h3>
+
+                        <p>
+                            <strong>Local:</strong>
+                            {{ evento.local }}
+                        </p>
+
+                        <p>
+                            <strong>Início:</strong>
+                            {{ evento.data_inicio|slice:":16" }}
+                        </p>
+
+                        <p>
+                            <strong>Tipo:</strong>
+                            {{ evento.tipo }}
+                        </p>
+
+                        <span class="status-evento
+                            {% if evento.status == 'PUBLICADO' %}
+                                status-publicado
+                            {% else %}
+                                status-rascunho
+                            {% endif %}
+                        ">
+                            {{ evento.status }}
+                        </span>
+
+                    </div>
+
+                    <div class="acoes-evento">
+
+                        <a
+                            href="{% url 'editar_evento' evento.id %}"
+                            class="botao-editar-evento"
+                        >
+                            Editar
+                        </a>
+
+                        {% if evento.status == 'PUBLICADO' %}
+
+                            <form method="POST">
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="acao"
+                                    value="rascunho"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="evento_id"
+                                    value="{{ evento.id }}"
+                                >
+
+                                <button type="submit" class="botao-rascunho">
+                                    Retirar publicação
+                                </button>
+                            </form>
+
+                        {% else %}
+
+                            <form method="POST">
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="acao"
+                                    value="publicar"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="evento_id"
+                                    value="{{ evento.id }}"
+                                >
+
+                                <button type="submit" class="botao-publicar">
+                                    Publicar evento
+                                </button>
+                            </form>
+
+                        {% endif %}
+
+                        <form
+                            method="POST"
+                            onsubmit="return confirm('Tem certeza que deseja excluir este evento?');"
+                        >
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="acao"
+                                value="excluir"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="evento_id"
+                                value="{{ evento.id }}"
+                            >
+
+                            <button type="submit" class="botao-excluir-evento">
+                                Excluir
+                            </button>
+                        </form>
+
+                    </div>
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="eventos-vazios">
+                <h3>Nenhum evento cadastrado</h3>
+                <p>Utilize o formulário acima para cadastrar seu primeiro evento.</p>
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

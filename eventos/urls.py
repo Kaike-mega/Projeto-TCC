@@ -9,28 +9,88 @@ urlpatterns = [
     path(
         "participante/",
         views.painel_participante,
-        name="painel_participante"
-    ),
+        name="painel_participante"),
 
     path(
         "organizador/",
         views.painel_organizador,
-        name="painel_organizador"
-    ),
+        name="painel_organizador"),
 
     path(
         "administrador/",
         views.painel_administrador,
-        name="painel_administrador"
-    ),
+        name="painel_administrador"),
 
     path(
         "administrador/usuarios/",
         views.gerenciar_usuarios,
-        name="gerenciar_usuarios"
-    ),
+        name="gerenciar_usuarios"),
 
     path("logout/", views.logout, name="logout"),
 
     path("cadastro/", views.cadastro, name="cadastro"),
+
+    path("participante/meus-eventos/", views.meus_eventos, name="meus_eventos"),
+    path("perfil/", views.meu_perfil, name="meu_perfil"),
+
+    path(
+        "participante/evento/<int:evento_id>/",
+        views.detalhes_evento,
+        name="detalhes_evento"),
+
+    path(
+        "participante/certificados/",
+        views.meus_certificados,
+        name="meus_certificados"),
+
+    path(
+        "participante/avaliacoes/",
+        views.minhas_avaliacoes,
+        name="minhas_avaliacoes"),
+
+    path(
+        "participante/galeria/",
+        views.galeria_eventos,
+        name="galeria_eventos"),
+
+    path(
+        "organizador/gerenciar-fotos/",
+        views.gerenciar_fotos_evento,
+        name="gerenciar_fotos_evento"),
+    
+    path(
+        "organizador/eventos/",
+        views.gerenciar_eventos,
+        name="gerenciar_eventos"),
+    
+    path(
+        "organizador/eventos/editar/<int:evento_id>/",
+        views.editar_evento,
+        name="editar_evento"),
+    
+    path(
+        "organizador/inscricoes/",
+        views.gerenciar_inscricoes,
+        name="gerenciar_inscricoes"),
+
+    path(
+        "organizador/certificados/",
+        views.gerenciar_certificados_evento,
+        name="gerenciar_certificados_evento"),
+
+    path(
+        "validar-certificado/",
+        views.validar_certificado,
+        name="validar_certificado"),
+
+    path(
+        "administrador/eventos/",
+        views.gerenciar_eventos_administrador,
+        name="gerenciar_eventos_administrador"),
+        
+    path(
+        "administrador/configuracoes/",
+        views.configuracoes_administrador,
+        name="configuracoes_administrador"),
+
 ]

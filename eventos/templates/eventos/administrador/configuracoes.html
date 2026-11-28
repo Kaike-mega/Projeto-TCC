@@ -1,0 +1,113 @@
+
+{% extends "eventos/base.html" %}
+
+{% block content %}
+
+<div class="pagina-configuracoes">
+
+    <div class="cabecalho-pagina">
+        <h1>Configurações da plataforma</h1>
+        <p>Consulte as informações gerais e gerencie as áreas administrativas.</p>
+    </div>
+
+    <section class="secao-configuracoes">
+        <h2>Visão geral</h2>
+
+        <div class="grade-configuracoes">
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-users"></i>
+                <div>
+                    <span>Total de usuários</span>
+                    <h3>{{ total_usuarios }}</h3>
+                </div>
+            </div>
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-calendar-days"></i>
+                <div>
+                    <span>Total de eventos</span>
+                    <h3>{{ total_eventos }}</h3>
+                </div>
+            </div>
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-user"></i>
+                <div>
+                    <span>Participantes</span>
+                    <h3>{{ total_participantes }}</h3>
+                </div>
+            </div>
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-user-tie"></i>
+                <div>
+                    <span>Organizadores</span>
+                    <h3>{{ total_organizadores }}</h3>
+                </div>
+            </div>
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-shield-halved"></i>
+                <div>
+                    <span>Administradores</span>
+                    <h3>{{ total_administradores }}</h3>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="secao-configuracoes">
+        <h2>Situação dos eventos</h2>
+
+        <div class="grade-configuracoes">
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-circle-check"></i>
+                <div>
+                    <span>Eventos publicados</span>
+                    <h3>{{ total_publicados }}</h3>
+                </div>
+            </div>
+
+            <div class="card-configuracao">
+                <i class="fa-solid fa-clock"></i>
+                <div>
+                    <span>Eventos em rascunho</span>
+                    <h3>{{ total_rascunhos }}</h3>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="secao-configuracoes">
+        <h2>Gerenciamento</h2>
+
+        <div class="lista-configuracoes">
+
+            <a href="{% url 'gerenciar_usuarios' %}" class="item-configuracao">
+                <i class="fa-solid fa-users-gear"></i>
+                <div>
+                    <strong>Gerenciar usuários</strong>
+                    <p>Consultar usuários e alterar seus papéis.</p>
+                </div>
+                <i class="fa-solid fa-chevron-right"></i>
+            </a>
+
+            <a href="{% url 'gerenciar_eventos_administrador' %}" class="item-configuracao">
+                <i class="fa-solid fa-calendar-check"></i>
+                <div>
+                    <strong>Gerenciar eventos</strong>
+                    <p>Consultar e moderar os eventos cadastrados.</p>
+                </div>
+                <i class="fa-solid fa-chevron-right"></i>
+            </a>
+
+        </div>
+    </section>
+
+</div>
+
+{% endblock %}
