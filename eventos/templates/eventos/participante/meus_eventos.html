@@ -126,6 +126,31 @@
                         {{ inscricao.status|default:"Aguardando atualização" }}
                     </p>
 
+                    {% if inscricao.status == "CONFIRMADA" or inscricao.status == "PENDENTE" or inscricao.status == "LISTA_ESPERA" %}
+
+                        <form
+                            method="POST"
+                            action="{% url 'cancelar_inscricao' %}"
+                        >
+                            {% csrf_token %}
+
+                            <input
+                                type="hidden"
+                                name="inscricao_id"
+                                value="{{ inscricao.id }}"
+                            >
+
+                            <button type="submit">
+                                Cancelar inscrição
+                            </button>
+                        </form>
+
+                    {% elif inscricao.status == "CANCELADA" %}
+
+                        <p>Esta inscrição foi cancelada.</p>
+
+                    {% endif %}
+
                 </div>
 
             </article>
@@ -137,6 +162,9 @@
         {% endfor %}
 
     </div>
+
+</section>
+
 
 </section>
 

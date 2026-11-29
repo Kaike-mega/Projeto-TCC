@@ -1979,3 +1979,239 @@ a.item-menu {
         padding: 18px;
     }
 }
+
+.preferencia-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.preferencia-item h3 {
+    margin-bottom: 5px;
+    font-size: 16px;
+}
+
+.preferencia-item p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.preferencia-item input {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.card-configuracoes button {
+    margin-top: 20px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #1f3d94;
+    color: white;
+    cursor: pointer;
+}
+
+.menu-lateral {
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.menu-lateral::-webkit-scrollbar {
+    display: none;
+    width: 0;
+}
+
+.notificacao-contador {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 20px;
+    height: 20px;
+
+    padding: 0 6px;
+
+    border-radius: 50px;
+
+    background: #e53935;
+    color: #ffffff;
+
+    font-size: 11px;
+    font-weight: bold;
+
+    margin-left: auto;
+}
+
+.btn-marcar-todas {
+    margin: 15px 0 20px;
+    padding: 10px 16px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: #1f3d94;
+    color: white;
+
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.btn-marcar-todas:hover {
+    background: #3556b7;
+}
+
+.notificacao-item {
+    transition: background 0.2s ease;
+}
+
+.notificacao-nao-lida {
+    border-left: 4px solid #1f3d94;
+}
+
+
+/* =========================================
+   PÁGINAS DE CONFIGURAÇÕES
+========================================= */
+
+.pagina-cabecalho {
+    margin-bottom: 28px;
+}
+
+.pagina-cabecalho h1 {
+    font-size: 28px;
+    color: #172554;
+    margin-bottom: 8px;
+    font-weight: 700;
+}
+
+.pagina-cabecalho p {
+    font-size: 15px;
+    color: #64748b;
+}
+
+/* Organização dos cartões */
+
+.card-configuracoes {
+    background: #ffffff;
+    padding: 24px;
+    margin-bottom: 18px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card-configuracoes:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(15, 23, 42, 0.08);
+}
+
+.card-configuracoes h3 {
+    color: #172554;
+    font-size: 18px;
+    margin-bottom: 8px;
+}
+
+.card-configuracoes p {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 15px;
+}
+
+/* Links */
+
+.card-configuracoes a {
+    display: inline-block;
+    color: #3556b7;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.card-configuracoes a:hover {
+    color: #1f3d94;
+    text-decoration: underline;
+}
+
+/* Formulário de alteração de senha */
+
+.card-configuracoes form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 500px;
+}
+
+.card-configuracoes form div {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.card-configuracoes label {
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.card-configuracoes input {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #1e293b;
+    background: #ffffff;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.card-configuracoes input:focus {
+    border-color: #3556b7;
+    box-shadow: 0 0 0 3px rgba(53, 86, 183, 0.12);
+}
+
+/* Botão */
+
+.card-configuracoes button {
+    width: fit-content;
+    padding: 12px 22px;
+    background: #1f3d94;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.card-configuracoes button:hover {
+    background: #3556b7;
+}
+
+/* Responsividade */
+
+@media (max-width: 600px) {
+    .card-configuracoes {
+        padding: 18px;
+    }
+
+    .pagina-cabecalho h1 {
+        font-size: 24px;
+    }
+
+    .card-configuracoes form {
+        max-width: 100%;
+    }
+}

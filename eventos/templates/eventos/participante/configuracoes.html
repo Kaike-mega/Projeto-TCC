@@ -1,0 +1,99 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Configurações | ALKG{% endblock %}
+
+{% block page_title %}Configurações{% endblock %}
+
+{% block content %}
+
+<div class="pagina-cabecalho">
+    <h1>Configurações</h1>
+    <p>Gerencie suas preferências e configurações da conta.</p>
+</div>
+
+<div class="card-configuracoes">
+    <h3>Minha conta</h3>
+    <p>Consulte e atualize suas informações pessoais.</p>
+    <a href="{% url 'meu_perfil' %}">
+        Acessar meu perfil
+    </a>
+</div>
+
+<div class="card-configuracoes">
+    <h3>Segurança</h3>
+    <p>Gerencie o acesso e a segurança da sua conta.</p>
+    <a href="{% url 'logout' %}">
+        Encerrar sessão
+    </a>
+</div>
+
+<div class="card-configuracoes">
+    <h3>Preferências de notificações</h3>
+
+    <p>
+        Escolha quais avisos deseja receber
+        da plataforma.
+    </p>
+
+    <a href="{% url 'configuracoes_notificacoes' %}">
+        Gerenciar preferências
+    </a>
+</div>
+
+<div class="card-configuracoes">
+    <h3>Central de notificações</h3>
+
+    <p>
+        Consulte os avisos e atualizações da plataforma.
+    </p>
+
+    <a href="{% url 'minhas_notificacoes' %}">
+        Ver notificações
+    </a>
+</div>
+
+<div class="card-configuracoes">
+    <h3>Alterar senha</h3>
+
+    <p>
+        Para sua segurança, informe sua senha atual
+        antes de cadastrar uma nova.
+    </p>
+
+    <form method="POST" action="{% url 'alterar_senha' %}">
+        {% csrf_token %}
+
+        <div>
+            <label>Senha atual</label>
+            <input
+                type="password"
+                name="senha_atual"
+                required
+            >
+        </div>
+
+        <div>
+            <label>Nova senha</label>
+            <input
+                type="password"
+                name="nova_senha"
+                required
+            >
+        </div>
+
+        <div>
+            <label>Confirmar nova senha</label>
+            <input
+                type="password"
+                name="confirmar_senha"
+                required
+            >
+        </div>
+
+        <button type="submit">
+            Alterar senha
+        </button>
+    </form>
+</div>
+
+{% endblock %}

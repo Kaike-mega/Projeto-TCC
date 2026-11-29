@@ -60,6 +60,18 @@
             Galeria
             </a>
 
+            <a href="{% url 'minhas_notificacoes' %}"
+            class="item-menu {% if request.resolver_match.url_name == 'minhas_notificacoes' %}ativo{% endif %}">
+            <span>♧</span>
+            Notificações
+            
+            {% if total_notificacoes_nao_lidas > 0 %}
+                <span class="notificacao-contador">
+                    {{ total_notificacoes_nao_lidas }}
+                </span>
+            {% endif %}
+            </a>
+
             <div class="separador-menu"></div>
 
             <a href="{% url 'meu_perfil' %}"
@@ -68,7 +80,11 @@
             Meu Perfil
             </a>
             
-            <span class="item-menu"><span>⚙</span>Configurações</span>
+            <a href="{% url 'configuracoes_participante' %}
+            "class="item-menu {% if request.resolver_match.url_name == 'configuracoes_participante' %}ativo{% endif %}">
+            <span>⚙</span>
+            Configurações
+            </a>
 
         </nav>
 
@@ -110,6 +126,18 @@
         Certificados
         </a>
 
+        <a href="{% url 'minhas_notificacoes' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'minhas_notificacoes' %}ativo{% endif %}">
+        <span>♧</span>
+        Notificações
+            
+        {% if total_notificacoes_nao_lidas > 0 %}
+            <span class="notificacao-contador">
+            {{ total_notificacoes_nao_lidas }}
+            </span>
+        {% endif %}
+        </a>
+
         <div class="separador-menu"></div>
 
         <a href="{% url 'meu_perfil' %}"
@@ -118,10 +146,11 @@
         Meu Perfil
         </a>
 
-        <span class="item-menu">
-            <span>⚙</span>
-            Configurações
-        </span>
+        <a href="{% url 'configuracoes_organizador' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'configuracoes_organizador' %}ativo{% endif %}">
+        <span>⚙</span>
+        Configurações
+        </a>
 
     </nav>
 
@@ -149,6 +178,18 @@
         class="item-menu {% if request.resolver_match.url_name == 'gerenciar_eventos_administrador' %}ativo{% endif %}">
         <span>▤</span>
         Gerenciar eventos
+        </a>
+
+        <a href="{% url 'minhas_notificacoes' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'minhas_notificacoes' %}ativo{% endif %}">
+        <span>♧</span>
+        Notificações
+            
+        {% if total_notificacoes_nao_lidas > 0 %}
+            <span class="notificacao-contador">
+            {{ total_notificacoes_nao_lidas }}
+            </span>
+        {% endif %}
         </a>
         
         <a href="{% url 'configuracoes_administrador' %}"

@@ -52,6 +52,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                'eventos.context_processors.notificacoes_nao_lidas',
             ],
         },
     },
@@ -104,3 +105,14 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Segurança da sessão
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+
+# Segurança CSRF
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Tempo máximo de inatividade da sessão: 1 hora
+SESSION_COOKIE_AGE = 3600
+SESSION_SAVE_EVERY_REQUEST = True

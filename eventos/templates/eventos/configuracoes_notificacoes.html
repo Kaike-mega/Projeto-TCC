@@ -1,0 +1,62 @@
+{% extends 'eventos/base.html' %}
+
+{% block content %}
+
+<div class="pagina-cabecalho">
+    <h1>Preferências de notificações</h1>
+    <p>Escolha quais tipos de avisos deseja receber.</p>
+</div>
+
+<div class="card-configuracoes">
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="preferencia-item">
+            <div>
+                <h3>Atualizações de eventos</h3>
+                <p>Receber avisos sobre atualizações dos eventos.</p>
+            </div>
+
+            <input
+                type="checkbox"
+                name="avisos_eventos"
+                {% if preferencias.avisos_eventos %}checked{% endif %}
+            >
+        </div>
+
+        <div class="preferencia-item">
+            <div>
+                <h3>Avisos sobre inscrições</h3>
+                <p>Receber avisos relacionados às inscrições.</p>
+            </div>
+
+            <input
+                type="checkbox"
+                name="avisos_inscricoes"
+                {% if preferencias.avisos_inscricoes %}checked{% endif %}
+            >
+        </div>
+
+        <div class="preferencia-item">
+            <div>
+                <h3>Comunicados gerais</h3>
+                <p>Receber comunicados importantes da plataforma.</p>
+            </div>
+
+            <input
+                type="checkbox"
+                name="comunicados_gerais"
+                {% if preferencias.comunicados_gerais %}checked{% endif %}
+            >
+        </div>
+
+        <button type="submit">
+            Salvar preferências
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

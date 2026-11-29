@@ -1,23 +1,129 @@
-import requests
-import uuid
 import io
+import time
+import uuid
+from datetime import datetime
+from functools import wraps
+from urllib.parse import quote
 
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-from reportlab.lib.styles import getSampleStyleSheet
-from reportlab.lib.styles import ParagraphStyle
-from django.shortcuts import render, redirect
+import requests
+from django.conf import settings
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from PIL import Image, UnidentifiedImageError
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
-from django.http import HttpResponse
-from django.contrib import messages
-from django.utils import timezone
-from django.conf import settings
-from django.http import Http404
-from urllib.parse import quote
-from datetime import datetime
-from io import BytesIO
-from PIL import Image
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
+
+def renovar_token_supabase(request):
+    access_token = request.session.get("supabase_access_token")
+    refresh_token = request.session.get("supabase_refresh_token")
+    expiracao = request.session.get("supabase_expires_at", 0)
+
+    # Se não existe sessão, deixa a verificação de acesso
+    # de cada página cuidar do redirecionamento.
+    if not access_token:
+        return None
+
+    # Renova o token um minuto antes da expiração.
+    try:
+        expiracao = float(expiracao)
+    except (TypeError, ValueError):
+        expiracao = 0
+
+    if time.time() < expiracao:
+        return None
+
+    if not refresh_token:
+        request.session.flush()
+        messages.warning(
+            request,
+            "Sua sessão expirou. Faça login novamente."
+        )
+        return redirect("login")
+
+    try:
+        resposta = requests.post(
+            f"{settings.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token",
+            headers={
+                "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                "Content-Type": "application/json",
+            },
+            json={
+                "refresh_token": refresh_token,
+            },
+            timeout=15,
+        )
+
+        resposta.raise_for_status()
+        dados = resposta.json()
+
+        novo_access_token = dados.get("access_token")
+        novo_refresh_token = dados.get("refresh_token")
+        tempo_expiracao = dados.get("expires_in", 3600)
+
+        if not novo_access_token or not novo_refresh_token:
+            raise ValueError("Resposta de renovação inválida.")
+
+        request.session["supabase_access_token"] = novo_access_token
+        request.session["supabase_refresh_token"] = novo_refresh_token
+
+        # Renova 60 segundos antes da expiração real.
+        request.session["supabase_expires_at"] = (
+            time.time() + int(tempo_expiracao) - 60
+        )
+
+        return None
+
+    except (requests.exceptions.RequestException, ValueError):
+        request.session.flush()
+
+        messages.warning(
+            request,
+            "Não foi possível renovar sua sessão. Faça login novamente."
+        )
+
+        return redirect("login")
+
+def exigir_papel(*papeis_permitidos):
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+
+            # Verifica e renova o token do Supabase
+            renovacao = renovar_token_supabase(request)
+
+            if renovacao:
+                return renovacao
+
+            # Verifica se existe usuário autenticado
+            usuario_id = request.session.get("usuario_id")
+
+            if not usuario_id:
+                messages.warning(
+                    request,
+                    "Faça login para acessar esta página."
+                )
+                return redirect("login")
+
+            # Verifica se o papel possui autorização
+            papel = request.session.get("papel")
+
+            if papel not in papeis_permitidos:
+                messages.error(
+                    request,
+                    "Você não tem permissão para acessar esta página."
+                )
+                return redirect("painel")
+
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
 
 def login(request):
 
@@ -117,8 +223,12 @@ def login(request):
             request.session["usuario_id"] = usuario_id
             request.session["papel"] = papel_real
             request.session["supabase_access_token"] = access_token
-            request.session["supabase_refresh_token"] = dados.get(
-                "refresh_token"
+            request.session["supabase_refresh_token"] = dados.get("refresh_token")
+            request.session["usuario_email"] = dados["user"]["email"]
+            
+            # Salvar o horário de expiração do token
+            request.session["supabase_expires_at"] = (
+                time.time() + int(dados.get("expires_in", 3600)) - 60
             )
 
             # 5. Encaminhar para uma página temporária
@@ -172,8 +282,12 @@ def verificar_acesso(request, papel_necessario):
 
     return None
 
-
+@exigir_papel("PARTICIPANTE")
 def painel_participante(request):
+    renovacao = renovar_token_supabase(request)
+
+    if renovacao:
+        return renovacao
 
     acesso = verificar_acesso(request, "PARTICIPANTE")
 
@@ -277,8 +391,20 @@ def painel_participante(request):
             {"erro_dashboard": True},
         )
 
+@exigir_papel("PARTICIPANTE")
+def configuracoes_participante(request):
+    return render(
+        request,
+        "eventos/participante/configuracoes.html"
+    )
 
+@exigir_papel("ORGANIZADOR")
 def painel_organizador(request):
+    renovacao = renovar_token_supabase(request)
+
+    if renovacao:
+        return renovacao
+
     acesso = verificar_acesso(request, "ORGANIZADOR")
 
     if acesso:
@@ -360,7 +486,20 @@ def painel_organizador(request):
             "eventos/organizador/dashboard.html"
         )
 
+@exigir_papel("ORGANIZADOR")
+def configuracoes_organizador(request):
+    return render(
+        request,
+        "eventos/organizador/configuracoes.html"
+    )
+
+@exigir_papel("ADMINISTRADOR")
 def painel_administrador(request):
+    renovacao = renovar_token_supabase(request)
+
+    if renovacao:
+        return renovacao
+
     acesso = verificar_acesso(request, "ADMINISTRADOR")
 
     if acesso:
@@ -451,6 +590,7 @@ def painel_administrador(request):
             "eventos/administrador/dashboard.html"
         )
 
+@exigir_papel("ADMINISTRADOR")
 def gerenciar_usuarios(request):
     acesso = verificar_acesso(request, "ADMINISTRADOR")
 
@@ -470,6 +610,10 @@ def gerenciar_usuarios(request):
 
         usuario_id = request.POST.get("usuario_id")
         novo_papel = request.POST.get("papel")
+
+        if not usuario_id:
+            messages.error(request, "Usuário inválido.")
+            return redirect("gerenciar_usuarios")
 
         if novo_papel not in ["PARTICIPANTE", "ORGANIZADOR"]:
             messages.error(request, "Nível de acesso inválido.")
@@ -538,9 +682,30 @@ def gerenciar_usuarios(request):
             {"usuarios": []}
         )
     
+
 def logout(request):
+    access_token = request.session.get("supabase_access_token")
+
+    if access_token:
+        headers = {
+            "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        }
+
+        try:
+            requests.post(
+                f"{settings.SUPABASE_URL}/auth/v1/logout",
+                headers=headers,
+                timeout=10,
+            )
+        except requests.exceptions.RequestException:
+            pass
+
     request.session.flush()
+
     return redirect("login")
+
 
 def cadastro(request):
 
@@ -606,6 +771,7 @@ def cadastro(request):
 
     return render(request, "eventos/cadastro.html")
 
+@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
 def meu_perfil(request):
     papel = request.session.get("papel")
 
@@ -664,7 +830,203 @@ def meu_perfil(request):
         {"perfil": perfil},
     )
 
+@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
+def alterar_senha(request):
 
+    if request.method != "POST":
+        return redirect("painel")
+
+    senha_atual = request.POST.get("senha_atual", "")
+    nova_senha = request.POST.get("nova_senha", "")
+    confirmar_senha = request.POST.get("confirmar_senha", "")
+
+    if not senha_atual or not nova_senha or not confirmar_senha:
+        messages.error(request, "Preencha todos os campos.")
+        return redirect("configuracoes_conta")
+
+    if nova_senha != confirmar_senha:
+        messages.error(request, "As novas senhas não coincidem.")
+        return redirect("configuracoes_conta")
+
+    if senha_atual == nova_senha:
+        messages.error(request, "A nova senha deve ser diferente da atual.")
+        return redirect("configuracoes_conta")
+
+    email = request.session.get("usuario_email")
+
+    if not email:
+        messages.error(request, "Não foi possível identificar sua conta. Faça login novamente.")
+        return redirect("login")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json",
+    }
+
+    try:
+        # Confirma a senha atual
+        resposta_login = requests.post(
+            f"{settings.SUPABASE_URL}/auth/v1/token?grant_type=password",
+            headers=headers,
+            json={
+                "email": email,
+                "password": senha_atual,
+            },
+            timeout=15,
+        )
+
+        if resposta_login.status_code == 400:
+            messages.error(request, "A senha atual está incorreta.")
+            return redirect("configuracoes_conta")
+
+        resposta_login.raise_for_status()
+        dados_login = resposta_login.json()
+
+        token = dados_login.get("access_token")
+
+        request.session["supabase_access_token"] = token
+        
+        request.session["supabase_refresh_token"] = dados_login.get("refresh_token")
+            
+        request.session["supabase_expires_at"] = (
+            time.time() + int(dados_login.get("expires_in", 3600)) - 60)
+
+        if not token:
+            messages.error(request, "Não foi possível confirmar sua identidade.")
+            return redirect("configuracoes_conta")
+
+        # Atualiza a senha no Supabase Auth
+        resposta_alteracao = requests.put(
+            f"{settings.SUPABASE_URL}/auth/v1/user",
+            headers={
+                **headers,
+                "Authorization": f"Bearer {token}",
+            },
+            json={
+                "password": nova_senha,
+            },
+            timeout=15,
+        )
+
+        resposta_alteracao.raise_for_status()
+
+        messages.success(request, "Senha alterada com sucesso.")
+
+        return redirect("configuracoes_conta")
+
+    except requests.exceptions.RequestException:
+        messages.error(
+            request,
+            "Não foi possível alterar a senha. Tente novamente."
+        )
+        return redirect("configuracoes_conta")
+
+@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
+def configuracoes_conta(request):
+
+    papel = request.session.get("papel")
+
+    if papel == "PARTICIPANTE":
+        return redirect("configuracoes_participante")
+
+    if papel == "ORGANIZADOR":
+        return redirect("configuracoes_organizador")
+
+    return redirect("configuracoes_administrador")
+
+@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
+def configuracoes_notificacoes(request):
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    url = f"{settings.SUPABASE_URL}/rest/v1/preferencias_notificacao"
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        if request.method == "POST":
+
+            preferencias = {
+                "usuario_id": usuario_id,
+                "avisos_eventos": request.POST.get("avisos_eventos") == "on",
+                "avisos_inscricoes": request.POST.get("avisos_inscricoes") == "on",
+                "comunicados_gerais": request.POST.get("comunicados_gerais") == "on",
+            }
+
+            resposta = requests.post(
+                f"{url}?on_conflict=usuario_id",
+                headers={
+                    **headers,
+                    "Prefer": "resolution=merge-duplicates,return=minimal",
+                },
+                json=preferencias,
+                timeout=15,
+            )
+
+            resposta.raise_for_status()
+
+            messages.success(
+                request,
+                "Preferências de notificações salvas com sucesso."
+            )
+
+            return redirect("configuracoes_notificacoes")
+
+        resposta = requests.get(
+            url,
+            headers=headers,
+            params={
+                "usuario_id": f"eq.{usuario_id}",
+                "select": "*",
+            },
+            timeout=15,
+        )
+
+        resposta.raise_for_status()
+        dados = resposta.json()
+
+        if dados:
+            preferencias = dados[0]
+        else:
+            preferencias = {
+                "usuario_id": usuario_id,
+                "avisos_eventos": True,
+                "avisos_inscricoes": True,
+                "comunicados_gerais": True,
+            }
+
+            resposta = requests.post(
+                url,
+                headers={
+                    **headers,
+                    "Prefer": "return=minimal",
+                },
+                json=preferencias,
+                timeout=15,
+            )
+
+            resposta.raise_for_status()
+
+        return render(
+            request,
+            "eventos/configuracoes_notificacoes.html",
+            {"preferencias": preferencias}
+        )
+
+    except requests.exceptions.RequestException:
+        messages.error(
+            request,
+            "Não foi possível carregar ou salvar suas preferências."
+        )
+
+        return redirect("painel")
+
+@exigir_papel("PARTICIPANTE")
 def meus_eventos(request):
     papel = request.session.get("papel")
 
@@ -709,6 +1071,7 @@ def meus_eventos(request):
         ids_inscritos = {
             inscricao["evento_id"]
             for inscricao in inscricoes
+            if inscricao.get("status") != "CANCELADA"
         }
 
         if request.method == "POST":
@@ -742,24 +1105,37 @@ def meus_eventos(request):
                 return redirect("meus_eventos")
 
             resposta_cadastro = requests.post(
-                url_inscricoes,
-                headers={
-                    **headers,
-                    "Prefer": "return=minimal",
-                },
-                json={
-                    "evento_id": int(evento_id),
-                    "participante_id": usuario_id,
-                },
+                f"{settings.SUPABASE_URL}/rest/v1/rpc/inscrever_evento_com_vagas",
+                headers=headers,
+                json={"p_evento_id": int(evento_id)},
                 timeout=15,
             )
 
-            if resposta_cadastro.status_code in [200, 201, 204]:
-                messages.success(request, "Inscrição realizada com sucesso!")
-            else:
-                messages.error(
+            if resposta_cadastro.status_code not in [200, 201]:
+                messages.error(request, "Não foi possível realizar a inscrição.")
+                return redirect("meus_eventos")
+
+            resultado = resposta_cadastro.json()
+
+            if resultado.get("ja_existia"):
+                messages.warning(
                     request,
-                    "Não foi possível realizar a inscrição."
+                    "Você já possui uma inscrição ativa neste evento."
+                )
+            elif resultado.get("status") == "CONFIRMADA":
+                messages.success(
+                    request,
+                    "Inscrição realizada! Sua vaga está confirmada."
+                )
+            elif resultado.get("status") == "LISTA_ESPERA":
+                messages.success(
+                    request,
+                    "Inscrição realizada! Você entrou na lista de espera."
+                )
+            else:
+                messages.success(
+                    request,
+                    "Inscrição realizada com sucesso."
                 )
 
             return redirect("meus_eventos")
@@ -800,6 +1176,82 @@ def meus_eventos(request):
         messages.error(request, "Erro de comunicação com o Supabase.")
         return redirect("painel_participante")
 
+@exigir_papel("PARTICIPANTE")
+def cancelar_inscricao(request):
+
+    if request.method != "POST":
+        return redirect("meus_eventos")
+
+    inscricao_id = request.POST.get("inscricao_id", "").strip()
+
+    if not inscricao_id.isdigit():
+        messages.error(request, "Inscrição inválida.")
+        return redirect("meus_eventos")
+
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        resposta = requests.post(
+            f"{settings.SUPABASE_URL}/rest/v1/rpc/cancelar_inscricao",
+            headers=headers,
+            json={
+                "p_inscricao_id": int(inscricao_id)
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code not in [200, 201]:
+            try:
+                erro = resposta.json().get("message", "")
+            except ValueError:
+                erro = ""
+
+            if "já foi cancelada" in erro:
+                messages.warning(
+                    request,
+                    "Esta inscrição já foi cancelada."
+                )
+
+            elif "não encontrada" in erro:
+                messages.error(
+                    request,
+                    "Inscrição não encontrada ou sem permissão."
+                )
+
+            else:
+                messages.error(
+                    request,
+                    "Não foi possível cancelar a inscrição."
+                )
+
+            return redirect("meus_eventos")
+
+        resultado = resposta.json()
+
+        messages.success(
+            request,
+            resultado.get(
+                "mensagem",
+                "Inscrição cancelada com sucesso."
+            )
+        )
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Erro de comunicação com o Supabase."
+        )
+
+    return redirect("meus_eventos")
+
+
+@exigir_papel("PARTICIPANTE")
 def detalhes_evento(request, evento_id):
     papel = request.session.get("papel")
 
@@ -854,6 +1306,7 @@ def detalhes_evento(request, evento_id):
         messages.error(request, "Erro de comunicação com o Supabase.")
         return redirect("meus_eventos")
 
+@exigir_papel("PARTICIPANTE")
 def meus_certificados(request):
     papel = request.session.get("papel")
 
@@ -928,6 +1381,113 @@ def meus_certificados(request):
             },
         )
 
+@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
+def minhas_notificacoes(request):
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    url = f"{settings.SUPABASE_URL}/rest/v1/notificacoes"
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+
+        # Marcar uma notificação como lida
+        if request.method == "POST":
+
+            # Marcar todas como lidas
+            if request.POST.get("acao") == "marcar_todas":
+
+                resposta = requests.post(
+                    f"{settings.SUPABASE_URL}/rest/v1/rpc/marcar_todas_notificacoes_lidas",
+                    headers=headers,
+                    json={},
+                    timeout=15,
+                )
+
+                resposta.raise_for_status()
+
+                messages.success(
+                    request,
+                    "Todas as notificações foram marcadas como lidas."
+                )
+
+                return redirect("minhas_notificacoes")
+
+            # Marcar uma notificação como lida
+            notificacao_id = request.POST.get("notificacao_id")
+
+            if not notificacao_id or not notificacao_id.isdigit():
+                messages.error(request, "Notificação inválida.")
+                return redirect("minhas_notificacoes")
+
+            resposta = requests.post(
+                f"{settings.SUPABASE_URL}/rest/v1/rpc/marcar_notificacao_lida",
+                headers=headers,
+                json={
+                    "p_notificacao_id": int(notificacao_id)
+                },
+                timeout=15,
+            )
+
+            resposta.raise_for_status()
+
+            if resposta.json() is True:
+                messages.success(
+                    request,
+                    "Notificação marcada como lida."
+                )
+            else:
+                messages.warning(
+                    request,
+                    "Notificação não encontrada."
+                )
+
+            return redirect("minhas_notificacoes")
+
+        # Buscar notificações do usuário autenticado
+        resposta = requests.get(
+            url,
+            headers=headers,
+            params={
+                "usuario_id": f"eq.{usuario_id}",
+                "select": "*",
+                "order": "criada_em.desc",
+            },
+            timeout=15,
+        )
+
+        resposta.raise_for_status()
+
+        notificacoes = resposta.json()
+
+        total_nao_lidas = sum(
+            1 for notificacao in notificacoes
+            if not notificacao["lida"]
+        )
+
+        return render(
+            request,
+            "eventos/notificacoes.html",
+            {
+                "notificacoes": notificacoes,
+                "total_nao_lidas": total_nao_lidas,
+            }
+        )
+
+    except requests.exceptions.RequestException:
+        messages.error(
+            request,
+            "Não foi possível carregar as notificações."
+        )
+        return redirect("painel")
+
+@exigir_papel("PARTICIPANTE")
 def minhas_avaliacoes(request):
     papel = request.session.get("papel")
 
@@ -1095,6 +1655,7 @@ def minhas_avaliacoes(request):
         }
     )
 
+@exigir_papel("PARTICIPANTE")
 def galeria_eventos(request):
     papel = request.session.get("papel")
 
@@ -1149,6 +1710,7 @@ def galeria_eventos(request):
             inscricao["evento_id"]
             for inscricao in inscricoes
             if inscricao.get("evento_id") is not None
+            and inscricao.get("status") != "CANCELADA"
         })
 
         fotos = []
@@ -1201,6 +1763,7 @@ def galeria_eventos(request):
         }
     )
 
+@exigir_papel("ORGANIZADOR", "ADMINISTRADOR")
 def gerenciar_fotos_evento(request):
     papel = request.session.get("papel")
 
@@ -1312,7 +1875,7 @@ def gerenciar_fotos_evento(request):
 
                 extensao = extensoes[formato]
 
-            except Exception:
+            except (UnidentifiedImageError, OSError, ValueError):
                 messages.error(
                     request,
                     "Arquivo inválido. Envie uma imagem JPG, PNG ou WEBP."
@@ -1424,6 +1987,7 @@ def gerenciar_fotos_evento(request):
         }
     )
 
+@exigir_papel("ORGANIZADOR")
 def gerenciar_eventos(request):
     acesso = verificar_acesso(request, "ORGANIZADOR")
 
@@ -1645,6 +2209,7 @@ def gerenciar_eventos(request):
         }
     )
 
+@exigir_papel("ORGANIZADOR")
 def editar_evento(request, evento_id):
     acesso = verificar_acesso(request, "ORGANIZADOR")
 
@@ -1765,7 +2330,7 @@ def editar_evento(request, evento_id):
         evento = resposta.json()[0]        
         evento["data_inicio_form"] = timezone.localtime(
             datetime.fromisoformat(
-                evento["data_inicio"].replace("Z", "+00:00")
+                str(evento["data_inicio"])
                 )
         ).strftime("%Y-%m-%dT%H:%M")
         
@@ -1774,7 +2339,7 @@ def editar_evento(request, evento_id):
         if evento.get("data_fim"):
             evento["data_fim_form"] = timezone.localtime(
                 datetime.fromisoformat(
-                    evento["data_fim"].replace("Z", "+00:00")
+                    str(evento["data_fim"])
                 )
             ).strftime("%Y-%m-%dT%H:%M")
 
@@ -1794,7 +2359,7 @@ def editar_evento(request, evento_id):
         messages.error(request, "Erro ao conectar ao Supabase.")
         return redirect("gerenciar_eventos")
 
-    
+@exigir_papel("ORGANIZADOR")  
 def gerenciar_inscricoes(request):
     acesso = verificar_acesso(request, "ORGANIZADOR")
     if acesso:
@@ -1866,7 +2431,7 @@ def gerenciar_inscricoes(request):
             if inscricao.get("inscrito_em"):
                 try:
                     data = datetime.fromisoformat(
-                        inscricao["inscrito_em"].replace("Z", "+00:00")
+                        str(inscricao["inscrito_em"])
                     )
 
                     inscricao["inscrito_em_formatado"] = timezone.localtime(
@@ -1892,7 +2457,7 @@ def gerenciar_inscricoes(request):
         },
     )
 
-
+@exigir_papel("ORGANIZADOR")
 def gerenciar_certificados_evento(request):
     acesso = verificar_acesso(request, "ORGANIZADOR")
     if acesso:
@@ -2099,7 +2664,7 @@ def gerenciar_certificados_evento(request):
             messages.error(request, "Identificador inválido.")
             return redirect("gerenciar_certificados_evento")
 
-        except requests.exceptions.RequestException as erro:
+        except requests.exceptions.RequestException:
             messages.error(
                 request,
                 "Não foi possível concluir a operação no Supabase. "
@@ -2190,7 +2755,7 @@ def validar_certificado(request):
 
                     if resultado.get("emitido_em"):
                         data = datetime.fromisoformat(
-                            resultado["emitido_em"].replace("Z", "+00:00")
+                            str(resultado["emitido_em"])
                         )
                         resultado["emitido_em_formatado"] = (
                             timezone.localtime(data).strftime("%d/%m/%Y")
@@ -2217,14 +2782,13 @@ def validar_certificado(request):
         },
     )
 
-
+@exigir_papel("ADMINISTRADOR")
 def gerenciar_eventos_administrador(request):
     acesso = verificar_acesso(request, "ADMINISTRADOR")
 
     if acesso:
         return acesso
 
-    usuario_id = request.session.get("usuario_id")
     access_token = request.session.get("supabase_access_token")
 
     headers = {
@@ -2236,6 +2800,10 @@ def gerenciar_eventos_administrador(request):
     if request.method == "POST":
         evento_id = request.POST.get("evento_id")
         novo_status = request.POST.get("status")
+
+        if not evento_id:
+            messages.error(request, "Evento inválido.")
+            return redirect("gerenciar_eventos_administrador")
 
         if novo_status not in ["RASCUNHO", "PUBLICADO"]:
             messages.error(request, "Status inválido.")
@@ -2284,7 +2852,7 @@ def gerenciar_eventos_administrador(request):
         {"eventos": eventos},
     )
 
-
+@exigir_papel("ADMINISTRADOR")
 def configuracoes_administrador(request):
     acesso = verificar_acesso(request, "ADMINISTRADOR")
 

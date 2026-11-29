@@ -1,5 +1,11 @@
 from django.urls import path
 from . import views
+from .views import (
+    configuracoes_participante,
+    configuracoes_organizador,
+    minhas_notificacoes,
+    configuracoes_notificacoes
+)
 
 urlpatterns = [
     path("", views.login, name="login"),
@@ -93,4 +99,43 @@ urlpatterns = [
         views.configuracoes_administrador,
         name="configuracoes_administrador"),
 
+    path(
+        "participante/configuracoes/",
+        views.configuracoes_participante,
+        name="configuracoes_participante"),
+    
+    path(
+        "organizador/configuracoes/",
+        views.configuracoes_organizador,
+        name="configuracoes_organizador"),
+
+    path(
+        "conta/alterar-senha/",
+        views.alterar_senha,
+        name="alterar_senha"),
+
+    path(
+        "conta/configuracoes/",
+        views.configuracoes_conta,
+        name="configuracoes_conta"),
+    
+    path(
+        "conta/notificacoes/",
+        views.configuracoes_notificacoes,
+        name="configuracoes_notificacoes"),
+
+    path(
+        "conta/notificacoes/",
+        views.minhas_notificacoes,
+        name="minhas_notificacoes"),
+    
+    path(
+        "conta/preferencias-notificacoes/",
+        views.configuracoes_notificacoes,
+        name="configuracoes_notificacoes"),
+
+    path(
+        "participante/cancelar-inscricao/",
+        views.cancelar_inscricao,
+        name="cancelar_inscricao"),
 ]

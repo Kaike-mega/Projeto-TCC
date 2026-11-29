@@ -1,0 +1,92 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Notificações | ALKG{% endblock %}
+
+{% block page_title %}Notificações{% endblock %}
+
+{% block content %}
+
+<div class="pagina-cabecalho">
+    <h1>Notificações</h1>
+
+    <p>
+        Acompanhe os avisos e atualizações da plataforma.
+    </p>
+</div>
+
+{% if total_nao_lidas > 0 %}
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <input
+            type="hidden"
+            name="acao"
+            value="marcar_todas"
+        >
+
+        <button type="submit" class="btn-marcar-todas">
+            Marcar todas como lidas
+        </button>
+
+    </form>
+
+{% endif %}
+
+<div class="card-configuracoes">
+
+    <h3>
+        Você possui {{ total_nao_lidas }} notificação(ões) não lida(s).
+    </h3>
+
+    {% for notificacao in notificacoes %}
+
+        <div class="notificacao-item {% if not notificacao.lida %}notificacao-nao-lida{% endif %}">
+
+            <div>
+                <h3>{{ notificacao.titulo }}</h3>
+
+                <p>{{ notificacao.mensagem }}</p>
+
+                <small>
+                    {{ notificacao.criada_em|date:"d/m/Y H:i" }}
+                </small>
+
+                {% if notificacao.link %}
+                    <p>
+                        <a href="{{ notificacao.link }}">
+                            Acessar conteúdo
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+
+            {% if not notificacao.lida %}
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="notificacao_id"
+                        value="{{ notificacao.id }}"
+                    >
+
+                    <button type="submit">
+                        Marcar como lida
+                    </button>
+                </form>
+            {% else %}
+                <span>Já lida</span>
+            {% endif %}
+
+        </div>
+
+    {% empty %}
+
+        <p>Você ainda não possui notificações.</p>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}
