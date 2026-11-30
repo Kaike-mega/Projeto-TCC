@@ -1,0 +1,119 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Dashboard | Organizador{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div>
+        <h2>Bem-vindo à área do organizador!</h2>
+        <p>
+            Gerencie seus eventos e acompanhe as inscrições dos participantes.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Visão geral</h2>
+    <p>Resumo dos seus eventos e atividades.</p>
+</div>
+
+<div class="grade-cartoes">
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">▤</div>
+        <h3>Meus eventos</h3>
+        <strong>{{ total_eventos|default:0 }}</strong>
+        <p>Total de eventos cadastrados.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone verde">✓</div>
+        <h3>Eventos publicados</h3>
+        <strong>{{ total_publicados|default:0 }}</strong>
+        <p>Eventos disponíveis na plataforma.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone roxo">▧</div>
+        <h3>Inscrições</h3>
+        <strong>{{ total_inscricoes|default:0 }}</strong>
+        <p>Total de inscrições recebidas.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">✓</div>
+        <h3>Participações</h3>
+        <strong>{{ total_participacoes|default:0 }}</strong>
+        <p>Presenças confirmadas.</p>
+    </div>
+
+</div>
+
+<div class="titulo-secao">
+    <h2>Meus eventos</h2>
+    <p>Confira os eventos cadastrados por você.</p>
+</div>
+
+{% if eventos %}
+
+    <div class="lista-eventos">
+
+        {% for evento in eventos %}
+
+            <div class="cartao-dashboard">
+
+                <h3>{{ evento.titulo }}</h3>
+
+                <p>
+                    Local: {{ evento.local|default:"Não informado" }}
+                </p>
+
+                <p>
+                    Data de início: {{ evento.data_inicio|date:"d/m/Y H:i" }}
+                </p>
+
+                <p>
+                    Data de término: {{ evento.data_fim|date:"d/m/Y H:i" }}
+                </p>
+
+                <p>
+                    Status: {{ evento.status }}
+                </p>
+
+                <p>
+                    Limite de vagas:
+                    {{ evento.limite_vagas|default:"Não definido" }}
+                </p>
+
+                <p>
+                    Inscrições:
+                    {{ evento.inscricoes|length }}
+                </p>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+
+        <div class="icone-vazio">▤</div>
+
+        <h3>Nenhum evento cadastrado</h3>
+
+        <p>
+            Quando você cadastrar um evento,
+            ele aparecerá nesta área.
+        </p>
+
+    </div>
+
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,190 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Dashboard | Participante{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div>
+        <h2>Bem-vindo à sua área de eventos!</h2>
+        <p>
+            Acompanhe suas inscrições e descubra novas oportunidades
+            acadêmicas.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Visão geral</h2>
+    <p>Resumo da sua participação na plataforma.</p>
+</div>
+
+<div class="grade-cartoes">
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone azul">▤</div>
+        <h3>Meus eventos</h3>
+        <strong>{{ total_eventos|default:0 }}</strong>
+        <p>Eventos nos quais você está inscrito.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone verde">✓</div>
+        <h3>Participações</h3>
+        <strong>{{ total_participacoes|default:0 }}</strong>
+        <p>Acompanhe suas participações confirmadas.</p>
+    </div>
+
+    <div class="cartao-dashboard">
+        <div class="cartao-icone roxo">▧</div>
+        <h3>Certificados</h3>
+        <strong>{{ total_certificados|default:0 }}</strong>
+        <p>Consulte seus certificados disponíveis.</p>
+    </div>
+
+</div>
+
+<!-- MEUS EVENTOS -->
+
+<div class="titulo-secao">
+    <h2>Meus eventos</h2>
+    <p>Aqui aparecerão os eventos nos quais você se inscreveu.</p>
+</div>
+
+{% if inscricoes %}
+
+    <div class="lista-eventos">
+
+        {% for inscricao in inscricoes %}
+
+            <div class="cartao-dashboard">
+
+                {% if inscricao.eventos %}
+
+                    <h3>{{ inscricao.eventos.titulo }}</h3>
+
+                    <p>
+                        Local: {{ inscricao.eventos.local }}
+                    </p>
+
+                    <p>
+                        Status da inscrição: {{ inscricao.status }}
+                    </p>
+
+                    <p>
+                        Presença confirmada:
+                        {% if inscricao.presenca_confirmada %}
+                            Sim
+                        {% else %}
+                            Não
+                        {% endif %}
+                    </p>
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <h3>Nenhuma inscrição encontrada</h3>
+
+        <p>
+            Quando você se inscrever em um evento,
+            as informações aparecerão nesta área.
+        </p>
+    </div>
+
+{% endif %}
+
+
+<!-- EVENTOS DISPONÍVEIS -->
+
+<div class="titulo-secao">
+    <h2>Eventos disponíveis</h2>
+    <p>Confira os eventos publicados e participe!</p>
+</div>
+
+{% if eventos_disponiveis %}
+
+    <div class="lista-eventos">
+
+        {% for evento in eventos_disponiveis %}
+
+            <div class="cartao-dashboard">
+
+                <h3>{{ evento.titulo }}</h3>
+
+                <p>{{ evento.descricao|default:"Sem descrição disponível." }}</p>
+
+                <p>
+                    <strong>Local:</strong> {{ evento.local }}
+                </p>
+
+                <p>
+                    <strong>Data:</strong>
+                    {{ evento.data_inicio_formatada|default:evento.data_inicio }}
+                </p>
+
+                <p>
+                    <strong>Tipo:</strong> {{ evento.tipo }}
+                </p>
+
+                {% if evento.limite_vagas %}
+                    <p>
+                        <strong>Limite de vagas:</strong>
+                        {{ evento.limite_vagas }}
+                    </p>
+                {% endif %}
+
+                {% if evento.ja_inscrito %}
+
+                    <p>
+                        Você já possui uma inscrição neste evento.
+                    </p>
+
+                {% else %}
+
+                    <form method="POST" action="{% url 'inscrever_evento' %}">
+                        {% csrf_token %}
+
+                        <input
+                            type="hidden"
+                            name="evento_id"
+                            value="{{ evento.id }}"
+                        >
+
+                        <button type="submit">
+                            Inscrever-se
+                        </button>
+
+                    </form>
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="cartao-vazio">
+        <h3>Nenhum evento disponível</h3>
+
+        <p>
+            No momento, não existem eventos publicados para inscrição.
+        </p>
+    </div>
+
+{% endif %}
+
+{% endblock %}

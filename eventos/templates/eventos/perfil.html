@@ -1,0 +1,87 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Meu Perfil | ALKG{% endblock %}
+
+{% block page_title %}Meu Perfil{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div>
+        <h2>Meu perfil</h2>
+        <p>Consulte e atualize suas informações pessoais.</p>
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<div class="cartao-dashboard">
+
+    <h2>Informações pessoais</h2>
+
+    {% if perfil %}
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {% if perfil.foto_url %}
+                <div class="foto-perfil">
+                    <img
+                        src="{{ perfil.foto_url }}"
+                        alt="Foto de perfil"
+                        width="120"
+                        height="120"
+                        style="object-fit: cover; border-radius: 50%;"
+                    >
+                </div>
+            {% endif %}
+
+            <div class="campo-formulario">
+                <label for="foto">Foto de perfil</label>
+                <input
+                    type="file"
+                    id="foto"
+                    name="foto"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
+                <small>Formatos aceitos: JPG, PNG e WEBP. Limite: 5 MB.</small>
+            </div>
+
+            <div class="campo-formulario">
+                <label for="nome">Nome completo</label>
+                <input
+                    type="text"
+                    id="nome"
+                    name="nome"
+                    value="{{ perfil.nome_completo|default:'' }}"
+                    required
+                >
+            </div>
+
+            <div class="campo-formulario">
+                <label for="email">E-mail</label>
+                <input
+                    type="email"
+                    id="email"
+                    value="{{ perfil.email|default:'' }}"
+                    disabled
+                >
+                <small>O e-mail é o seu login e não pode ser alterado aqui.</small>
+            </div>
+
+            <button type="submit" class="botao-salvar">Salvar alterações</button>
+        </form>
+
+    {% else %}
+        <p>Perfil não encontrado.</p>
+    {% endif %}
+
+</div>
+
+{% endblock %}

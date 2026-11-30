@@ -1,0 +1,133 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}Plataforma de Eventos{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'eventos/css/style.css' %}">
+</head>
+
+<body>
+
+    <div class="estrutura-dashboard">
+        
+        <aside class="menu-lateral">
+
+    <div class="logo">
+        <span class="logo-quadrado"></span>
+        <span>ALKG</span>
+    </div>
+
+    {% if request.session.papel == "PARTICIPANTE" %}
+
+        <div class="menu-identificacao">
+            <span>ÁREA DO PARTICIPANTE</span>
+        </div>
+
+        <nav class="navegacao">
+
+            <a href="{% url 'painel_participante' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
+
+            <span class="item-menu"><span>▤</span>Meus Eventos</span>
+            <span class="item-menu"><span>▧</span>Certificados</span>
+            <span class="item-menu"><span>☆</span>Avaliações</span>
+            <span class="item-menu"><span>▣</span>Galeria</span>
+
+            <div class="separador-menu"></div>
+
+            <a href="{% url 'meu_perfil' %}" class="item-menu">
+                <span>♙</span>
+                Meu Perfil
+            </a>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
+
+        </nav>
+
+    {% elif request.session.papel == "ORGANIZADOR" %}
+
+        <div class="menu-identificacao">
+            <span>ÁREA DO ORGANIZADOR</span>
+        </div>
+
+        <nav class="navegacao">
+
+            <a href="{% url 'painel_organizador' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
+
+            <span class="item-menu"><span>▤</span>Meus Eventos</span>
+            <span class="item-menu"><span>♙</span>Inscrições</span>
+            <span class="item-menu"><span>▧</span>Certificados</span>
+
+            <div class="separador-menu"></div>
+
+            <a href="{% url 'meu_perfil' %}" class="item-menu">
+                <span>♙</span>
+                Meu Perfil
+            </a>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
+
+        </nav>
+
+    {% elif request.session.papel == "ADMINISTRADOR" %}
+
+        <div class="menu-identificacao">
+            <span>ÁREA ADMINISTRATIVA</span>
+        </div>
+
+        <nav class="navegacao">
+
+            <a href="{% url 'painel_administrador' %}" class="item-menu ativo">
+                <span>▦</span>
+                Dashboard
+            </a>
+
+            <a href="{% url 'gerenciar_usuarios' %}" class="item-menu">
+                <span>♙</span>
+                Gerenciar usuários
+            </a>
+
+            <span class="item-menu"><span>▤</span>Eventos</span>
+            <span class="item-menu"><span>⚙</span>Configurações</span>
+
+        </nav>
+
+    {% endif %}
+
+    <div class="menu-rodape">
+        <a href="{% url 'logout' %}" class="item-menu">
+            <span>↪</span>
+            Sair da conta
+        </a>
+    </div>
+
+</aside>
+
+        <main class="conteudo-principal">
+
+            <header class="cabecalho-dashboard">
+                <div>
+                    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                    <p>Plataforma de Eventos Acadêmicos</p>
+                </div>
+            </header>
+
+            <section class="area-conteudo">
+                {% block content %}
+                {% endblock %}
+            </section>
+
+        </main>
+
+    </div>
+
+</body>
+</html>

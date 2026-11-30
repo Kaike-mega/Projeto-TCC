@@ -1,0 +1,134 @@
+
+{% extends 'eventos/base.html' %}
+
+{% block title %}Usuários | Administrador{% endblock %}
+
+{% block page_title %}Gerenciamento de usuários{% endblock %}
+
+{% block content %}
+
+<div class="boas-vindas">
+    <div>
+        <h2>Gerenciar usuários</h2>
+        <p>
+            Consulte os usuários cadastrados e altere seus níveis de acesso.
+        </p>
+    </div>
+</div>
+
+<div class="titulo-secao">
+    <h2>Usuários cadastrados</h2>
+    <p>Gerencie os papéis de acesso da plataforma.</p>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="mensagem-sistema">
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<div class="cartao-dashboard">
+
+    {% if usuarios %}
+
+        <div class="tabela-responsiva">
+
+            <table class="tabela-usuarios">
+
+                <thead>
+                    <tr>
+                        <th>E-mail do usuário</th>
+                        <th>Nível atual</th>
+                        <th>Alterar acesso</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for usuario in usuarios %}
+
+                        <tr>
+                            <td>{{ usuario.email|default:"E-mail não disponível" }}</td>
+
+                            <td>
+                                <span class="papel-usuario">
+                                    {{ usuario.papel }}
+                                </span>
+                            </td>
+
+                            <td>
+
+                                {% if usuario.papel == "ADMINISTRADOR" %}
+
+                                    <span>Administrador protegido</span>
+
+                                {% else %}
+
+                                    <form method="POST"
+                                          action="{% url 'gerenciar_usuarios' %}"
+                                          class="form-papel">
+
+                                        {% csrf_token %}
+
+                                        <input
+                                            type="hidden"
+                                            name="usuario_id"
+                                            value="{{ usuario.usuario_id }}"
+                                        >
+
+                                        <select name="papel" required>
+
+                                            <option
+                                                value="PARTICIPANTE"
+                                                {% if usuario.papel == "PARTICIPANTE" %}selected{% endif %}
+                                            >
+                                                Participante
+                                            </option>
+
+                                            <option
+                                                value="ORGANIZADOR"
+                                                {% if usuario.papel == "ORGANIZADOR" %}selected{% endif %}
+                                            >
+                                                Organizador
+                                            </option>
+
+                                        </select>
+
+                                        <button type="submit">
+                                            Salvar alteração
+                                        </button>
+
+                                    </form>
+
+                                {% endif %}
+
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <div class="cartao-vazio">
+            <div class="icone-vazio">♙</div>
+
+            <h3>Nenhum usuário encontrado</h3>
+
+            <p>
+                Os usuários cadastrados aparecerão nesta área.
+            </p>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
