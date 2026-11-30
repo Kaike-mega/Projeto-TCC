@@ -49,7 +49,7 @@
 
                     {% if certificado.arquivo_url %}
                         <a
-                            href="{{ certificado.arquivo_url }}"
+                            href="{% url 'abrir_certificado' certificado.id %}"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="botao-certificado"

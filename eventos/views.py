@@ -605,11 +605,9 @@ def gerenciar_usuarios(request):
         "Content-Type": "application/json",
     }
 
-    # Alterar o papel de um usuário
     if request.method == "POST":
-
-        usuario_id = request.POST.get("usuario_id")
-        novo_papel = request.POST.get("papel")
+        usuario_id = request.POST.get("usuario_id", "").strip()
+        novo_papel = request.POST.get("papel", "").strip()
 
         if not usuario_id:
             messages.error(request, "Usuário inválido.")
@@ -627,7 +625,7 @@ def gerenciar_usuarios(request):
                     "p_usuario_id": usuario_id,
                     "p_novo_papel": novo_papel,
                 },
-                timeout=15
+                timeout=15,
             )
 
             if resposta.status_code in [200, 204]:
@@ -649,38 +647,102 @@ def gerenciar_usuarios(request):
 
         return redirect("gerenciar_usuarios")
 
-    # Consultar os usuários
     try:
-        resposta = requests.get(
+        # Busca os papéis cadastrados
+        resposta_papeis = requests.get(
             f"{settings.SUPABASE_URL}/rest/v1/papeis_usuario",
             headers=headers,
             params={
                 "select": "usuario_id,papel,atualizado_em",
                 "order": "atualizado_em.desc",
             },
-            timeout=15
+            timeout=15,
         )
 
-        if resposta.status_code != 200:
-            messages.error(request, "Não foi possível carregar os usuários.")
-            usuarios = []
-        else:
-            usuarios = resposta.json()
+        if resposta_papeis.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar os usuários."
+            )
+            return render(
+                request,
+                "eventos/administrador/usuarios.html",
+                {"usuarios": []},
+            )
+
+        usuarios = resposta_papeis.json()
+
+        # Busca os perfis correspondentes
+        ids_usuarios = list({
+            usuario["usuario_id"]
+            for usuario in usuarios
+            if usuario.get("usuario_id")
+        })
+
+        perfis_por_id = {}
+
+        if ids_usuarios:
+            ids_formatados = ",".join(ids_usuarios)
+
+            resposta_perfis = requests.get(
+                f"{settings.SUPABASE_URL}/rest/v1/perfis",
+                headers=headers,
+                params={
+                    "select": "id,nome_completo,email",
+                    "id": f"in.({ids_formatados})",
+                },
+                timeout=15,
+            )
+
+            if resposta_perfis.status_code == 200:
+                perfis = resposta_perfis.json()
+
+                perfis_por_id = {
+                    perfil["id"]: perfil
+                    for perfil in perfis
+                }
+            else:
+                messages.warning(
+                    request,
+                    "Os papéis foram carregados, mas não foi possível "
+                    "consultar os dados dos perfis."
+                )
+
+        # Junta os dados do perfil com o papel
+        for usuario in usuarios:
+            perfil = perfis_por_id.get(
+                usuario.get("usuario_id"),
+                {}
+            )
+
+            usuario["nome_completo"] = perfil.get(
+                "nome_completo",
+                "Nome não disponível"
+            )
+
+            usuario["email"] = perfil.get(
+                "email",
+                "E-mail não disponível"
+            )
 
         return render(
             request,
             "eventos/administrador/usuarios.html",
-            {"usuarios": usuarios}
+            {"usuarios": usuarios},
         )
 
     except requests.RequestException:
-        messages.error(request, "Erro ao conectar com o Supabase.")
+        messages.error(
+            request,
+            "Erro ao conectar com o Supabase."
+        )
 
         return render(
             request,
             "eventos/administrador/usuarios.html",
-            {"usuarios": []}
+            {"usuarios": []},
         )
+
     
 
 def logout(request):
@@ -1381,6 +1443,101 @@ def meus_certificados(request):
             },
         )
 
+
+@exigir_papel("PARTICIPANTE")
+def abrir_certificado(request, certificado_id):
+    acesso = verificar_acesso(request, "PARTICIPANTE")
+
+    if acesso:
+        return acesso
+
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        # Busca o certificado e confirma que pertence ao participante
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/certificados",
+            headers=headers,
+            params={
+                "select": "id,arquivo_url,revogado,inscricoes!inner(participante_id)",
+                "id": f"eq.{certificado_id}",
+                "inscricoes.participante_id": f"eq.{usuario_id}",
+                "revogado": "eq.false",
+            },
+            timeout=15,
+        )
+
+        resposta.raise_for_status()
+        certificados = resposta.json()
+
+        if not certificados:
+            messages.error(
+                request,
+                "Certificado não encontrado ou sem permissão de acesso."
+            )
+            return redirect("meus_certificados")
+
+        caminho = certificados[0].get("arquivo_url")
+
+        if not caminho:
+            messages.error(
+                request,
+                "O arquivo deste certificado não está disponível."
+            )
+            return redirect("meus_certificados")
+
+        # Gera link assinado temporário para o bucket privado
+        caminho = caminho.lstrip("/")
+        caminho_codificado = quote(caminho, safe="/")
+
+        resposta_link = requests.post(
+            f"{settings.SUPABASE_URL}/storage/v1/object/sign/"
+            f"certificados/{caminho_codificado}",
+            headers=headers,
+            json={
+                "expiresIn": 300
+            },
+            timeout=15,
+        )
+
+        resposta_link.raise_for_status()
+
+        dados_link = resposta_link.json()
+        link_assinado = dados_link.get("signedURL")
+
+        if not link_assinado:
+            messages.error(
+                request,
+                "Não foi possível gerar o link do certificado."
+            )
+            return redirect("meus_certificados")
+
+        # O Supabase pode retornar um caminho relativo
+        if link_assinado.startswith("http://") or link_assinado.startswith("https://"):
+            url_pdf = link_assinado
+        else:
+            url_pdf = (
+                f"{settings.SUPABASE_URL}/storage/v1"
+                f"{link_assinado}"
+            )
+
+        return redirect(url_pdf)
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Não foi possível abrir o certificado. Tente novamente."
+        )
+        return redirect("meus_certificados")
+
+
 @exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
 def minhas_notificacoes(request):
 
@@ -1618,7 +1775,7 @@ def minhas_avaliacoes(request):
         )
 
         if resposta.status_code != 200:
-            messages.error(request, "Não foi possível carregar suas avaliações.")
+            messages.error(request, "Não foi possível carregar seus eventos.")
             inscricoes = []
         else:
             inscricoes = resposta.json()
@@ -1687,7 +1844,7 @@ def galeria_eventos(request):
             url_inscricoes,
             headers=headers,
             params={
-                "select": "evento_id,eventos(id,titulo,data_inicio)",
+                "select": "evento_id,status,eventos(id,titulo,data_inicio)",
                 "participante_id": f"eq.{usuario_id}",
                 "order": "inscrito_em.desc",
             },
@@ -1811,8 +1968,111 @@ def gerenciar_fotos_evento(request):
         else:
             eventos = resposta_eventos.json()
 
-        # Envio de uma nova foto
+        # Envio ou exclusão de uma foto
         if request.method == "POST":
+
+            acao = request.POST.get("acao", "").strip()
+
+            # EXCLUIR FOTO
+            if acao == "excluir_foto":
+
+                foto_id = request.POST.get("foto_id", "").strip()
+
+                if not foto_id.isdigit():
+                    messages.error(request, "Foto inválida.")
+                    return redirect("gerenciar_fotos_evento")
+
+                # Localiza a foto
+                resposta_busca = requests.get(
+                    url_fotos,
+                    headers=headers,
+                    params={
+                        "select": "id,evento_id,caminho_arquivo",
+                        "id": f"eq.{foto_id}",
+                    },
+                    timeout=15
+                )
+
+                if resposta_busca.status_code != 200 or not resposta_busca.json():
+                    messages.error(request, "Foto não encontrada ou sem permissão.")
+                    return redirect("gerenciar_fotos_evento")
+
+                foto = resposta_busca.json()[0]
+                caminho_arquivo = foto["caminho_arquivo"]
+
+                # Exclui o arquivo do Storage
+                url_storage = (
+                    f"{settings.SUPABASE_URL}/storage/v1/object/"
+                    f"{bucket}/{caminho_arquivo}"
+                )
+
+                headers_storage = {
+                    "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                    "Authorization": f"Bearer {access_token}",
+                    }
+                
+                resposta_storage = requests.delete(
+                    url_storage,
+                    headers=headers_storage,
+                    timeout=20
+                    )
+
+                # Diagnóstico da autenticação no Supabase
+                resposta_usuario = requests.get(
+                    f"{settings.SUPABASE_URL}/auth/v1/user",
+                    headers={
+                        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                        "Authorization": f"Bearer {access_token}",
+                    },
+                    timeout=15
+                    )
+                
+                if resposta_usuario.status_code == 200:
+                    usuario_supabase = resposta_usuario.json()
+                    
+                    print("USUÁRIO DA SESSÃO DJANGO:", usuario_id)
+                    print("USUÁRIO AUTENTICADO NO SUPABASE:", usuario_supabase.get("id"))
+                    print("PAPEL DA SESSÃO:", papel)
+                
+                else:
+                    print("ERRO AO VALIDAR TOKEN:", resposta_usuario.status_code)
+                    print("RESPOSTA:", resposta_usuario.text)
+
+                if resposta_storage.status_code not in (200, 204):
+                    detalhe = resposta_storage.text[:500]
+
+                    messages.error(
+                        request,
+                        f"Erro ao excluir imagem. "
+                        f"HTTP {resposta_storage.status_code}: {detalhe}"
+                    )
+                    return redirect("gerenciar_fotos_evento")
+
+                # Exclui o registro da tabela fotos_evento
+                resposta_exclusao = requests.delete(
+                    url_fotos,
+                    headers={
+                        **headers,
+                        "Prefer": "return=minimal",
+                    },
+                    params={
+                        "id": f"eq.{foto_id}",
+                    },
+                    timeout=15
+                )
+
+                if resposta_exclusao.status_code in (200, 204):
+                    messages.success(request, "Foto excluída com sucesso!")
+                else:
+                    messages.error(
+                        request,
+                        "A imagem foi removida do armazenamento, "
+                        "mas não foi possível excluir o registro da galeria."
+                    )
+
+                return redirect("gerenciar_fotos_evento")
+
+            # Envio de uma nova foto
             evento_id = request.POST.get("evento_id", "").strip()
             legenda = request.POST.get("legenda", "").strip()
             data_foto = request.POST.get("data_foto") or None
@@ -1907,8 +2167,11 @@ def gerenciar_fotos_evento(request):
             if resposta_upload.status_code not in (200, 201):
                 messages.error(
                     request,
-                    "Não foi possível enviar a imagem para o armazenamento."
+                    f"Erro no Supabase Storage "
+                    f"({resposta_upload.status_code}): "
+                    f"{resposta_upload.text[:1000]}"
                 )
+
                 return redirect("gerenciar_fotos_evento")
 
             # Registra a foto na tabela
@@ -1934,8 +2197,8 @@ def gerenciar_fotos_evento(request):
             else:
                 messages.error(
                     request,
-                    "A imagem foi enviada, mas não foi possível registrá-la na galeria. "
-                    "Verifique as permissões da tabela fotos_evento."
+                    f"A imagem foi enviada, mas não foi registrada "
+                    f"({resposta_foto.status_code}): {resposta_foto.text[:500]}"
                 )
 
             return redirect("gerenciar_fotos_evento")
@@ -1971,7 +2234,11 @@ def gerenciar_fotos_evento(request):
                         f"{bucket}/{caminho}"
                     )
             else:
-                messages.error(request, "Não foi possível carregar as fotos.")
+                messages.error(
+                    request,
+                    f"Erro ao carregar fotos ({resposta_fotos.status_code}): "
+                    f"{resposta_fotos.text[:500]}"
+                )
 
     except requests.RequestException:
         messages.error(request, "Erro ao conectar ao Supabase.")

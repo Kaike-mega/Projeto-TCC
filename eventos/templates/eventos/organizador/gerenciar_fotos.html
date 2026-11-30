@@ -97,19 +97,43 @@
                         >
 
                         <div class="informacoes-foto">
-
                             <h3>{{ foto.eventos.titulo }}</h3>
-
+                            
                             {% if foto.legenda %}
                                 <p>{{ foto.legenda }}</p>
                             {% endif %}
-
+                            
                             {% if foto.data_foto %}
                                 <small>
                                     Data: {{ foto.data_foto|date:"d/m/Y" }}
                                 </small>
                             {% endif %}
+                            
+                            <form
+                                method="POST"
+                                onsubmit="return confirm('Tem certeza que deseja excluir esta foto?');"
+                            >
+                                {% csrf_token %}
+                                
+                                <input
+                                    type="hidden"
+                                    name="acao"
+                                    value="excluir_foto"
+                                >
+                                
+                                <input
+                                    type="hidden"
+                                    name="foto_id"
+                                    value="{{ foto.id }}"
+                                >
 
+                                <button
+                                    type="submit"
+                                    class="botao-excluir-foto"
+                                >
+                                    Excluir foto
+                                </button>
+                            </form>
                         </div>
 
                     </div>

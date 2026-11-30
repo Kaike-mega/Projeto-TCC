@@ -50,6 +50,11 @@ urlpatterns = [
         name="meus_certificados"),
 
     path(
+        "participante/certificados/<int:certificado_id>/",
+        views.abrir_certificado,
+        name="abrir_certificado"),
+
+    path(
         "participante/avaliacoes/",
         views.minhas_avaliacoes,
         name="minhas_avaliacoes"),
@@ -121,14 +126,9 @@ urlpatterns = [
     
     path(
         "conta/notificacoes/",
-        views.configuracoes_notificacoes,
-        name="configuracoes_notificacoes"),
-
-    path(
-        "conta/notificacoes/",
         views.minhas_notificacoes,
         name="minhas_notificacoes"),
-    
+
     path(
         "conta/preferencias-notificacoes/",
         views.configuracoes_notificacoes,

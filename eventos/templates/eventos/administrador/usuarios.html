@@ -39,7 +39,8 @@
 
                 <thead>
                     <tr>
-                        <th>E-mail do usuário</th>
+                        <th>Nome completo</th>
+                        <th>E-mail</th>
                         <th>Nível atual</th>
                         <th>Alterar acesso</th>
                     </tr>
@@ -50,7 +51,13 @@
                     {% for usuario in usuarios %}
 
                         <tr>
-                            <td>{{ usuario.email|default:"E-mail não disponível" }}</td>
+                            <td>
+                                {{ usuario.nome_completo }}
+                            </td>
+
+                            <td>
+                                {{ usuario.email }}
+                            </td>
 
                             <td>
                                 <span class="papel-usuario">
