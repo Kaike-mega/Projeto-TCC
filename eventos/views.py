@@ -11,6 +11,18 @@ from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 
 
+def converter_data_supabase(valor):
+    """Converte timestamps ISO do Supabase em datetime para os templates."""
+    if not valor:
+        return None
+    if isinstance(valor, datetime):
+        return valor
+    try:
+        return datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
 def login(request):
 
     if request.method == "POST":
@@ -208,6 +220,12 @@ def painel_participante(request):
             )
 
         inscricoes = resposta_inscricoes.json()
+
+        for inscricao in inscricoes:
+            evento = inscricao.get("eventos")
+            if isinstance(evento, dict):
+                for campo in ("data_inicio", "data_fim"):
+                    evento[campo] = converter_data_supabase(evento.get(campo))
 
         # Buscar certificados não revogados
         resposta_certificados = requests.get(
@@ -2706,6 +2724,10 @@ def painel_administrador(request):
 
         papeis = resposta_papeis.json()
         eventos = resposta_eventos.json()
+        for evento in eventos:
+            evento["data_inicio"] = converter_data_supabase(
+                evento.get("data_inicio")
+            )
 
         total_usuarios = len(papeis)
 

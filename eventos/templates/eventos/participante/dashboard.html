@@ -66,6 +66,13 @@
                         Local: {{ inscricao.eventos.local }}
                     </p>
 
+                    {% if inscricao.eventos.data_inicio %}
+                        <p>Início: {{ inscricao.eventos.data_inicio|date:"d/m/Y H:i" }}</p>
+                    {% endif %}
+                    {% if inscricao.eventos.data_fim %}
+                        <p>Término: {{ inscricao.eventos.data_fim|date:"d/m/Y H:i" }}</p>
+                    {% endif %}
+
                     <p>
                         Status da inscrição: {{ inscricao.status }}
                     </p>
