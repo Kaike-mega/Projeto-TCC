@@ -22,7 +22,7 @@
 
         <h2>Cadastrar novo evento</h2>
 
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
 
             <input type="hidden" name="acao" value="cadastrar">
@@ -90,6 +90,17 @@
                 id="imagem_capa_url"
                 placeholder="https://..."
             >
+
+            <label for="imagem_capa">Ou escolha uma imagem do dispositivo</label>
+            <input
+                type="file"
+                name="imagem_capa"
+                id="imagem_capa"
+                accept="image/jpeg,image/png,image/webp"
+            >
+            <small>
+                JPG, PNG ou WEBP; máximo de 5 MB. O arquivo substitui a URL.
+            </small>
 
             <button type="submit">
                 Cadastrar evento

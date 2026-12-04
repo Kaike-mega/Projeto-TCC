@@ -57,6 +57,24 @@
                             </small>
                         </div>
 
+                        <form
+                            method="POST"
+                            onsubmit="return confirm('Deseja excluir sua avaliação?');"
+                        >
+                            {% csrf_token %}
+
+                            <input type="hidden" name="acao" value="excluir">
+                            <input
+                                type="hidden"
+                                name="inscricao_id"
+                                value="{{ inscricao.id }}"
+                            >
+
+                            <button type="submit">
+                                Excluir minha avaliação
+                            </button>
+                        </form>
+
                     {% else %}
 
                         <form method="POST" class="form-avaliacao">

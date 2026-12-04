@@ -1,0 +1,62 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Avaliações dos Eventos | ALKG{% endblock %}
+
+{% block page_title %}Avaliações dos Eventos{% endblock %}
+
+{% block content %}
+
+<section class="secao-avaliacoes">
+
+    <div class="cabecalho-pagina">
+        <h1>Avaliações dos Eventos</h1>
+        <p>Consulte as notas e comentários enviados pelos participantes.</p>
+    </div>
+
+    {% if eventos %}
+        <div class="lista-avaliacoes">
+            {% for evento in eventos %}
+                <article class="card-avaliacao">
+                    <h2>{{ evento.titulo }}</h2>
+
+                    {% if evento.total_avaliacoes %}
+                        <p>
+                            Média:
+                            <strong>{{ evento.media_notas }}/5</strong>
+                            ({{ evento.total_avaliacoes }} avaliação(ões))
+                        </p>
+
+                        {% for avaliacao in evento.avaliacoes %}
+                            <div class="avaliacao-realizada">
+                                <p>
+                                    Nota:
+                                    <strong>{{ avaliacao.nota }}/5</strong>
+                                </p>
+
+                                {% if avaliacao.comentario %}
+                                    <p>
+                                        Comentário: {{ avaliacao.comentario }}
+                                    </p>
+                                {% endif %}
+
+                                <small>
+                                    {{ avaliacao.criado_em|date:"d/m/Y H:i" }}
+                                </small>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p>Este evento ainda não recebeu avaliações.</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="avaliacoes-vazias">
+            <h2>Nenhum evento cadastrado</h2>
+            <p>Os eventos que você organiza aparecerão aqui.</p>
+        </div>
+    {% endif %}
+
+</section>
+
+{% endblock %}

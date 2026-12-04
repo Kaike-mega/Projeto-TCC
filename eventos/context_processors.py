@@ -1,5 +1,10 @@
+import logging
+
 import requests
 from django.conf import settings
+
+
+logger = logging.getLogger(__name__)
 
 
 def notificacoes_nao_lidas(request):
@@ -18,6 +23,7 @@ def notificacoes_nao_lidas(request):
         "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
         "Authorization": f"Bearer {access_token}",
         "Prefer": "count=exact",
+        "Range": "0-0",
     }
 
     try:
@@ -44,11 +50,18 @@ def notificacoes_nao_lidas(request):
                     "total_notificacoes_nao_lidas": int(total)
                 }
 
+        logger.warning(
+            "A resposta do Supabase não informou a contagem de notificações."
+        )
         return {
-            "total_notificacoes_nao_lidas": len(resposta.json())
+            "total_notificacoes_nao_lidas": 0
         }
 
     except requests.exceptions.RequestException:
+        logger.warning(
+            "Não foi possível carregar o contador de notificações não lidas.",
+            exc_info=True,
+        )
         return {
             "total_notificacoes_nao_lidas": 0
         }

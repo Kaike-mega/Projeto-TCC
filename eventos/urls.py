@@ -85,6 +85,11 @@ urlpatterns = [
         name="gerenciar_inscricoes"),
 
     path(
+        "organizador/avaliacoes/",
+        views.avaliacoes_eventos,
+        name="avaliacoes_eventos"),
+
+    path(
         "organizador/certificados/",
         views.gerenciar_certificados_evento,
         name="gerenciar_certificados_evento"),

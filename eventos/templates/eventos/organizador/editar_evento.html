@@ -15,7 +15,7 @@
 
     <div class="formulario-evento">
 
-        <form method="POST">
+        <form method="POST" enctype="multipart/form-data">
             {% csrf_token %}
 
             <label for="titulo">Título *</label>
@@ -85,6 +85,17 @@
                 id="imagem_capa_url"
                 value="{{ evento.imagem_capa_url|default_if_none:'' }}"
             >
+
+            <label for="imagem_capa">Ou escolha uma imagem do dispositivo</label>
+            <input
+                type="file"
+                name="imagem_capa"
+                id="imagem_capa"
+                accept="image/jpeg,image/png,image/webp"
+            >
+            <small>
+                JPG, PNG ou WEBP; máximo de 5 MB. O arquivo substitui a URL.
+            </small>
 
             <button type="submit">
                 Salvar alterações

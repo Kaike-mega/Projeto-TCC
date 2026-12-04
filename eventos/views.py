@@ -9,13 +9,169 @@ import requests
 from django.conf import settings
 from django.contrib import messages
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render as django_render
 from django.utils import timezone
 from PIL import Image, UnidentifiedImageError
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+
+_CAMPOS_DATA_SUPABASE = {"data_inicio", "data_fim", "data_foto"}
+_BUCKET_FOTOS_EVENTOS = "fotos-eventos"
+
+
+def _validar_imagem_capa(imagem):
+    if imagem.size > 5 * 1024 * 1024:
+        raise ValueError("A imagem deve ter no máximo 5 MB.")
+
+    try:
+        imagem.seek(0)
+        with Image.open(imagem) as imagem_pil:
+            formato = imagem_pil.format
+            imagem_pil.verify()
+    except (
+        UnidentifiedImageError,
+        OSError,
+        ValueError,
+        SyntaxError,
+        EOFError,
+        Image.DecompressionBombError,
+    ) as erro:
+        raise ValueError(
+            "Arquivo inválido. Envie uma imagem JPG, PNG ou WEBP."
+        ) from erro
+
+    formatos = {
+        "JPEG": ("jpg", "image/jpeg"),
+        "PNG": ("png", "image/png"),
+        "WEBP": ("webp", "image/webp"),
+    }
+
+    if formato not in formatos:
+        raise ValueError("Envie uma imagem JPG, PNG ou WEBP.")
+
+    imagem.seek(0)
+    return formatos[formato]
+
+
+def _upload_imagem_capa(imagem, evento_id, access_token, extensao, tipo_mime):
+    caminho = f"{evento_id}/capa-{uuid.uuid4().hex}.{extensao}"
+    url_storage = (
+        f"{settings.SUPABASE_URL}/storage/v1/object/"
+        f"{_BUCKET_FOTOS_EVENTOS}/{caminho}"
+    )
+
+    resposta = requests.post(
+        url_storage,
+        headers={
+            "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": tipo_mime,
+        },
+        data=imagem.read(),
+        timeout=30,
+    )
+
+    if resposta.status_code not in (200, 201):
+        resposta.raise_for_status()
+        raise requests.HTTPError(
+            f"Falha ao enviar imagem de capa ({resposta.status_code})."
+        )
+
+    url_publica = (
+        f"{settings.SUPABASE_URL}/storage/v1/object/public/"
+        f"{_BUCKET_FOTOS_EVENTOS}/{quote(caminho, safe='/')}"
+    )
+    return caminho, url_publica
+
+
+def _remover_imagem_capa(caminho, access_token):
+    resposta = requests.delete(
+        f"{settings.SUPABASE_URL}/storage/v1/object/"
+        f"{_BUCKET_FOTOS_EVENTOS}/{caminho}",
+        headers={
+            "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": f"Bearer {access_token}",
+        },
+        timeout=20,
+    )
+
+    if resposta.status_code not in (200, 204):
+        resposta.raise_for_status()
+        raise requests.HTTPError(
+            f"Falha ao remover imagem de capa ({resposta.status_code})."
+        )
+
+
+def _limpar_imagem_capa(request, caminho, access_token):
+    if not caminho:
+        return
+
+    try:
+        _remover_imagem_capa(caminho, access_token)
+    except requests.RequestException:
+        messages.warning(
+            request,
+            "Não foi possível remover a imagem não vinculada ao evento.",
+        )
+
+
+def _normalizar_datas(valor, campo=None):
+    if isinstance(valor, dict):
+        return {
+            chave: _normalizar_datas(item, chave)
+            for chave, item in valor.items()
+        }
+
+    if isinstance(valor, list):
+        return [_normalizar_datas(item, campo) for item in valor]
+
+    if isinstance(valor, tuple):
+        return tuple(_normalizar_datas(item, campo) for item in valor)
+
+    if (
+        isinstance(valor, str)
+        and campo
+        and (
+            campo in _CAMPOS_DATA_SUPABASE
+            or campo.endswith(("_em", "_at"))
+        )
+    ):
+        try:
+            valor_iso = (
+                f"{valor[:-1]}+00:00"
+                if valor.endswith("Z")
+                else valor
+            )
+            return datetime.fromisoformat(valor_iso)
+        except ValueError:
+            return valor
+
+    return valor
+
+
+def _normalizar_url_assinada(link):
+    if link.startswith(("http://", "https://")):
+        return link
+
+    caminho = link.lstrip("/")
+    if caminho.startswith("storage/v1/"):
+        return f"{settings.SUPABASE_URL}/{caminho}"
+
+    return f"{settings.SUPABASE_URL}/storage/v1/{caminho}"
+
+
+def render(request, template_name, context=None, *args, **kwargs):
+    contexto_normalizado = _normalizar_datas(context or {})
+    return django_render(
+        request,
+        template_name,
+        contexto_normalizado,
+        *args,
+        **kwargs,
+    )
 
 
 def renovar_token_supabase(request):
@@ -1062,18 +1218,6 @@ def configuracoes_notificacoes(request):
                 "comunicados_gerais": True,
             }
 
-            resposta = requests.post(
-                url,
-                headers={
-                    **headers,
-                    "Prefer": "return=minimal",
-                },
-                json=preferencias,
-                timeout=15,
-            )
-
-            resposta.raise_for_status()
-
         return render(
             request,
             "eventos/configuracoes_notificacoes.html",
@@ -1519,16 +1663,7 @@ def abrir_certificado(request, certificado_id):
             )
             return redirect("meus_certificados")
 
-        # O Supabase pode retornar um caminho relativo
-        if link_assinado.startswith("http://") or link_assinado.startswith("https://"):
-            url_pdf = link_assinado
-        else:
-            url_pdf = (
-                f"{settings.SUPABASE_URL}/storage/v1"
-                f"{link_assinado}"
-            )
-
-        return redirect(url_pdf)
+        return redirect(_normalizar_url_assinada(link_assinado))
 
     except requests.RequestException:
         messages.error(
@@ -1669,6 +1804,79 @@ def minhas_avaliacoes(request):
 
     # Enviar uma avaliação
     if request.method == "POST":
+        acao = request.POST.get("acao", "enviar")
+
+        if acao == "excluir":
+            try:
+                inscricao_id = int(request.POST.get("inscricao_id", ""))
+            except (ValueError, TypeError):
+                messages.error(request, "Inscrição inválida.")
+                return redirect("minhas_avaliacoes")
+
+            try:
+                resposta_inscricao = requests.get(
+                    url_inscricoes,
+                    headers=headers,
+                    params={
+                        "select": "id",
+                        "id": f"eq.{inscricao_id}",
+                        "participante_id": f"eq.{usuario_id}",
+                    },
+                    timeout=15,
+                )
+                resposta_inscricao.raise_for_status()
+
+                if not resposta_inscricao.json():
+                    messages.error(
+                        request,
+                        "A avaliação não foi encontrada ou não pertence à sua conta.",
+                    )
+                    return redirect("minhas_avaliacoes")
+
+                resposta_avaliacao = requests.get(
+                    url_avaliacoes,
+                    headers=headers,
+                    params={
+                        "select": "id",
+                        "inscricao_id": f"eq.{inscricao_id}",
+                    },
+                    timeout=15,
+                )
+                resposta_avaliacao.raise_for_status()
+                avaliacoes_encontradas = resposta_avaliacao.json()
+
+                if not avaliacoes_encontradas:
+                    messages.warning(request, "Avaliação não encontrada.")
+                    return redirect("minhas_avaliacoes")
+
+                avaliacao_id = avaliacoes_encontradas[0]["id"]
+                resposta_exclusao = requests.delete(
+                    url_avaliacoes,
+                    headers={
+                        **headers,
+                        "Prefer": "return=minimal",
+                    },
+                    params={
+                        "id": f"eq.{avaliacao_id}",
+                        "inscricao_id": f"eq.{inscricao_id}",
+                    },
+                    timeout=15,
+                )
+                resposta_exclusao.raise_for_status()
+                messages.success(request, "Avaliação excluída com sucesso.")
+
+            except requests.RequestException:
+                messages.error(
+                    request,
+                    "Não foi possível excluir a avaliação. Tente novamente.",
+                )
+
+            return redirect("minhas_avaliacoes")
+
+        if acao != "enviar":
+            messages.error(request, "Ação de avaliação inválida.")
+            return redirect("minhas_avaliacoes")
+
         inscricao_id = request.POST.get("inscricao_id")
         nota = request.POST.get("nota")
         comentario = request.POST.get("comentario", "").strip()
@@ -2345,6 +2553,15 @@ def gerenciar_eventos(request):
                 imagem_capa_url = request.POST.get(
                     "imagem_capa_url", ""
                 ).strip()
+                imagem_capa = request.FILES.get("imagem_capa")
+                formato_capa = None
+
+                if imagem_capa:
+                    try:
+                        formato_capa = _validar_imagem_capa(imagem_capa)
+                    except ValueError as erro:
+                        messages.error(request, str(erro))
+                        return redirect("gerenciar_eventos")
 
                 if not titulo or not local or not data_inicio:
                     messages.error(
@@ -2390,7 +2607,9 @@ def gerenciar_eventos(request):
                     "data_fim": fim.isoformat() if fim else None,
                     "tipo": tipo,
                     "limite_vagas": vagas,
-                    "imagem_capa_url": imagem_capa_url or None,
+                    "imagem_capa_url": (
+                        None if imagem_capa else imagem_capa_url or None
+                    ),
                     "status": "RASCUNHO",
                     "organizador_id": usuario_id,
                 }
@@ -2399,17 +2618,76 @@ def gerenciar_eventos(request):
                     url,
                     headers={
                         **headers,
-                        "Prefer": "return=minimal",
+                        "Prefer": (
+                            "return=representation"
+                            if imagem_capa
+                            else "return=minimal"
+                        ),
                     },
                     json=dados_evento,
                     timeout=15
                 )
 
                 if resposta.status_code in (200, 201, 204):
-                    messages.success(
-                        request,
-                        "Evento cadastrado como rascunho com sucesso!"
-                    )
+                    if imagem_capa:
+                        caminho_capa = None
+                        try:
+                            evento_criado = resposta.json()[0]
+                            caminho_capa, url_capa = _upload_imagem_capa(
+                                imagem_capa,
+                                evento_criado["id"],
+                                access_token,
+                                *formato_capa,
+                            )
+                            resposta_capa = requests.patch(
+                                url,
+                                headers=headers,
+                                params={
+                                    "id": f"eq.{evento_criado['id']}",
+                                    "organizador_id": f"eq.{usuario_id}",
+                                },
+                                json={"imagem_capa_url": url_capa},
+                                timeout=15,
+                            )
+
+                            if resposta_capa.status_code in (200, 204):
+                                messages.success(
+                                    request,
+                                    "Evento cadastrado com imagem de capa.",
+                                )
+                            else:
+                                _limpar_imagem_capa(
+                                    request,
+                                    caminho_capa,
+                                    access_token,
+                                )
+                                messages.error(
+                                    request,
+                                    "O evento foi cadastrado, mas não foi "
+                                    "possível salvar a imagem de capa.",
+                                )
+                        except (
+                            requests.RequestException,
+                            ValueError,
+                            KeyError,
+                            IndexError,
+                            TypeError,
+                        ):
+                            _limpar_imagem_capa(
+                                request,
+                                caminho_capa,
+                                access_token,
+                            )
+                            messages.warning(
+                                request,
+                                "O evento foi cadastrado, mas não foi "
+                                "possível enviar a imagem de capa.",
+                            )
+                    else:
+                        messages.success(
+                            request,
+                            "Evento cadastrado como rascunho com sucesso!"
+                        )
                 else:
                     messages.error(
                         request,
@@ -2512,6 +2790,8 @@ def editar_evento(request, evento_id):
             imagem_capa_url = request.POST.get(
                 "imagem_capa_url", ""
             ).strip()
+            imagem_capa = request.FILES.get("imagem_capa")
+            formato_capa = None
 
             if not titulo or not local or not data_inicio:
                 messages.error(
@@ -2519,6 +2799,13 @@ def editar_evento(request, evento_id):
                     "Preencha o título, local e data de início."
                 )
                 return redirect("editar_evento", evento_id=evento_id)
+
+            if imagem_capa:
+                try:
+                    formato_capa = _validar_imagem_capa(imagem_capa)
+                except ValueError as erro:
+                    messages.error(request, str(erro))
+                    return redirect("editar_evento", evento_id=evento_id)
 
             inicio = timezone.make_aware(
                 datetime.fromisoformat(data_inicio),
@@ -2549,6 +2836,15 @@ def editar_evento(request, evento_id):
                 )
                 return redirect("editar_evento", evento_id=evento_id)
 
+            caminho_capa = None
+            if imagem_capa:
+                caminho_capa, imagem_capa_url = _upload_imagem_capa(
+                    imagem_capa,
+                    evento_id,
+                    access_token,
+                    *formato_capa,
+                )
+
             dados = {
                 "titulo": titulo,
                 "descricao": descricao or None,
@@ -2561,16 +2857,20 @@ def editar_evento(request, evento_id):
                 "atualizado_em": timezone.now().isoformat(),
             }
 
-            resposta = requests.patch(
-                url,
-                headers=headers,
-                params={
-                    "id": f"eq.{evento_id}",
-                    "organizador_id": f"eq.{usuario_id}",
-                },
-                json=dados,
-                timeout=15
-            )
+            try:
+                resposta = requests.patch(
+                    url,
+                    headers=headers,
+                    params={
+                        "id": f"eq.{evento_id}",
+                        "organizador_id": f"eq.{usuario_id}",
+                    },
+                    json=dados,
+                    timeout=15
+                )
+            except requests.RequestException:
+                _limpar_imagem_capa(request, caminho_capa, access_token)
+                raise
 
             if resposta.status_code in (200, 204):
                 messages.success(
@@ -2579,6 +2879,7 @@ def editar_evento(request, evento_id):
                 )
                 return redirect("gerenciar_eventos")
 
+            _limpar_imagem_capa(request, caminho_capa, access_token)
             messages.error(
                 request,
                 "Não foi possível atualizar o evento."
@@ -2723,6 +3024,72 @@ def gerenciar_inscricoes(request):
             "total_inscricoes": len(inscricoes),
         },
     )
+
+
+@exigir_papel("ORGANIZADOR")
+def avaliacoes_eventos(request):
+    usuario_id = request.session.get("usuario_id")
+    access_token = request.session.get("supabase_access_token")
+    headers = {
+        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": f"Bearer {access_token}",
+    }
+
+    try:
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/eventos",
+            headers=headers,
+            params={
+                "select": (
+                    "id,titulo,"
+                    "inscricoes(id,avaliacoes(id,nota,comentario,criado_em))"
+                ),
+                "organizador_id": f"eq.{usuario_id}",
+                "order": "criado_em.desc",
+            },
+            timeout=15,
+        )
+        resposta.raise_for_status()
+        eventos = resposta.json()
+
+        for evento in eventos:
+            avaliacoes = []
+            inscricoes = evento.get("inscricoes") or []
+            if isinstance(inscricoes, dict):
+                inscricoes = [inscricoes]
+
+            for inscricao in inscricoes:
+                avaliacoes_inscricao = (
+                    inscricao.get("avaliacoes")
+                    or inscricao.get("avaliacao")
+                    or []
+                )
+                if isinstance(avaliacoes_inscricao, dict):
+                    avaliacoes_inscricao = [avaliacoes_inscricao]
+                avaliacoes.extend(avaliacoes_inscricao)
+
+            evento["avaliacoes"] = avaliacoes
+            evento["total_avaliacoes"] = len(avaliacoes)
+            evento["media_notas"] = (
+                round(
+                    sum(float(avaliacao["nota"]) for avaliacao in avaliacoes)
+                    / len(avaliacoes),
+                    1,
+                )
+                if avaliacoes
+                else None
+            )
+
+    except requests.RequestException:
+        eventos = []
+        messages.error(request, "Não foi possível carregar as avaliações.")
+
+    return render(
+        request,
+        "eventos/organizador/avaliacoes.html",
+        {"eventos": eventos},
+    )
+
 
 @exigir_papel("ORGANIZADOR")
 def gerenciar_certificados_evento(request):
@@ -2971,9 +3338,9 @@ def gerenciar_certificados_evento(request):
                     link = dados.get("signedURL")
 
                     if link:
-                        if link.startswith("/"):
-                            link = settings.SUPABASE_URL + link
-                        inscricao["link_certificado"] = link
+                        inscricao["link_certificado"] = (
+                            _normalizar_url_assinada(link)
+                        )
 
     except requests.exceptions.RequestException:
         inscricoes = []

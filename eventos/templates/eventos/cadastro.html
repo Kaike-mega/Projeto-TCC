@@ -14,14 +14,6 @@
 
 <div class="cartao-dashboard">
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="mensagem-sistema">
-                {{ message }}
-            </div>
-        {% endfor %}
-    {% endif %}
-
     <form method="POST">
         {% csrf_token %}
 

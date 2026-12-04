@@ -114,6 +114,12 @@
         Inscrições
         </a>
 
+        <a href="{% url 'avaliacoes_eventos' %}"
+        class="item-menu {% if request.resolver_match.url_name == 'avaliacoes_eventos' %}ativo{% endif %}">
+        <span>★</span>
+        Avaliações
+        </a>
+
         <a href="{% url 'gerenciar_fotos_evento' %}"
         class="item-menu {% if request.resolver_match.url_name == 'gerenciar_fotos_evento' %}ativo{% endif %}">
         <span>▧</span>
@@ -220,6 +226,14 @@
             </header>
 
             <section class="area-conteudo">
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="mensagem-sistema {{ message.tags }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
                 {% block content %}
                 {% endblock %}
             </section>
