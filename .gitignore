@@ -1,0 +1,29 @@
+# Segredos e configurações locais
+.env
+.env.*
+!.env.example
+
+# Ambientes Python
+venv/
+.venv/
+env/
+
+# Cache e bytecode
+__pycache__/
+*.py[cod]
+
+# Banco local de desenvolvimento
+db.sqlite3
+*.sqlite3
+
+# Arquivos estáticos coletados no build
+staticfiles/
+
+# Vercel
+.vercel/
+
+# Editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
