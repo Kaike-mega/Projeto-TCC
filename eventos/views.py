@@ -319,6 +319,21 @@ def login(request):
             )
 
             if resposta.status_code != 200:
+                try:
+                    erro_supabase = resposta.json()
+                except ValueError:
+                    erro_supabase = {}
+                    
+                print(
+                    "[LOGIN - SUPABASE]",
+                    "Status:", resposta.status_code,
+                    "Erro:", erro_supabase.get("msg")
+                    or erro_supabase.get("message")
+                    or erro_supabase.get("error_description")
+                    or erro_supabase.get("error")
+                    or "Sem descrição"
+                )
+                
                 messages.error(
                     request,
                     "E-mail ou senha incorretos."
