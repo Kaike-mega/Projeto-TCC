@@ -381,6 +381,12 @@ def login(request):
             request.session["supabase_access_token"] = access_token
             request.session["supabase_refresh_token"] = dados.get("refresh_token")
             request.session["usuario_email"] = dados["user"]["email"]
+            metadados_usuario = dados["user"].get("user_metadata") or {}
+            request.session["nome_usuario"] = (
+                metadados_usuario.get("nome_completo")
+                or metadados_usuario.get("nome")
+                or ""
+            )
             
             # Salvar o horário de expiração do token
             request.session["supabase_expires_at"] = (
@@ -437,6 +443,39 @@ def verificar_acesso(request, papel_necessario):
         return redirect("painel")
 
     return None
+
+
+def _buscar_nome_usuario(request, headers, usuario_id):
+    nome_usuario = request.session.get("nome_usuario", "")
+
+    try:
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/perfis",
+            headers=headers,
+            params={
+                "select": "nome_completo",
+                "id": f"eq.{usuario_id}",
+            },
+            timeout=15,
+        )
+
+        if resposta.status_code != 200:
+            messages.error(request, "Não foi possível carregar seu nome.")
+            return nome_usuario
+
+        perfis = resposta.json()
+        if isinstance(perfis, list) and perfis:
+            nome_perfil = perfis[0].get("nome_completo")
+            if nome_perfil:
+                request.session["nome_usuario"] = nome_perfil
+                return nome_perfil
+
+        messages.error(request, "Seu nome não está disponível no perfil.")
+    except requests.RequestException:
+        messages.error(request, "Não foi possível conectar ao Supabase.")
+
+    return nome_usuario
+
 
 @exigir_papel("PARTICIPANTE")
 def painel_participante(request):
@@ -523,6 +562,9 @@ def painel_participante(request):
         total_certificados = len(certificados)
 
         contexto = {
+            "nome_usuario": _buscar_nome_usuario(
+                request, headers, usuario_id
+            ),
             "total_eventos": total_eventos,
             "total_participacoes": total_participacoes,
             "total_certificados": total_certificados,
@@ -618,6 +660,9 @@ def painel_organizador(request):
         )
 
         contexto = {
+            "nome_usuario": _buscar_nome_usuario(
+                request, headers, usuario_id
+            ),
             "eventos": eventos,
             "total_eventos": total_eventos,
             "total_publicados": total_publicados,
@@ -662,6 +707,7 @@ def painel_administrador(request):
         return acesso
 
     access_token = request.session.get("supabase_access_token")
+    usuario_id = request.session.get("usuario_id")
 
     headers = {
         "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
@@ -721,6 +767,9 @@ def painel_administrador(request):
         total_eventos = len(eventos)
 
         contexto = {
+            "nome_usuario": _buscar_nome_usuario(
+                request, headers, usuario_id
+            ),
             "total_usuarios": total_usuarios,
             "total_participantes": total_participantes,
             "total_organizadores": total_organizadores,
@@ -989,7 +1038,8 @@ def cadastro(request):
 
     return render(request, "eventos/cadastro.html")
 
-@exigir_papel("PARTICIPANTE","ORGANIZADOR","ADMINISTRADOR")
+
+@exigir_papel("PARTICIPANTE", "ORGANIZADOR", "ADMINISTRADOR")
 def meu_perfil(request):
     papel = request.session.get("papel")
 
@@ -997,7 +1047,6 @@ def meu_perfil(request):
         return redirect("login")
 
     acesso = verificar_acesso(request, papel)
-
     if acesso:
         return acesso
 
@@ -1011,9 +1060,100 @@ def meu_perfil(request):
     }
 
     url_perfis = f"{settings.SUPABASE_URL}/rest/v1/perfis"
+    bucket = "fotos-perfil"
 
     try:
-        # Buscar os dados atuais do perfil.
+        if request.method == "POST":
+
+            nome = request.POST.get("nome", "").strip()
+            email = request.POST.get("email", "").strip()
+            imagem = request.FILES.get("foto")
+
+            if not nome or not email:
+                messages.error(
+                    request,
+                    "Preencha o nome e o e-mail."
+                )
+                return redirect("meu_perfil")
+
+            dados_atualizacao = {
+                "nome_completo": nome,
+                "email": email,
+            }
+
+            # Envio de uma nova foto
+            if imagem:
+
+                try:
+                    extensao, tipo_mime = _validar_imagem_capa(imagem)
+                except ValueError as erro:
+                    messages.error(request, str(erro))
+                    return redirect("meu_perfil")
+
+                nome_arquivo = f"{uuid.uuid4().hex}.{extensao}"
+                caminho = f"{usuario_id}/{nome_arquivo}"
+
+                url_storage = (
+                    f"{settings.SUPABASE_URL}/storage/v1/object/"
+                    f"{bucket}/{caminho}"
+                )
+
+                resposta_upload = requests.post(
+                    url_storage,
+                    headers={
+                        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                        "Authorization": f"Bearer {access_token}",
+                        "Content-Type": tipo_mime,
+                    },
+                    data=imagem.read(),
+                    timeout=30,
+                )
+
+                if resposta_upload.status_code not in (200, 201):
+                    messages.error(
+                        request,
+                        f"Erro ao enviar foto ({resposta_upload.status_code}): "
+                        f"{resposta_upload.text[:300]}"
+                    )
+                    return redirect("meu_perfil")
+
+                foto_url = (
+                    f"{settings.SUPABASE_URL}/storage/v1/object/public/"
+                    f"{bucket}/{quote(caminho, safe='/')}"
+                )
+
+                dados_atualizacao["foto_url"] = foto_url
+
+            # Atualiza os dados na tabela perfis
+            resposta_atualizacao = requests.patch(
+                url_perfis,
+                headers={
+                    **headers,
+                    "Prefer": "return=minimal",
+                },
+                params={
+                    "id": f"eq.{usuario_id}",
+                },
+                json=dados_atualizacao,
+                timeout=15,
+            )
+
+            if resposta_atualizacao.status_code in (200, 204):
+                messages.success(
+                    request,
+                    "Perfil atualizado com sucesso!"
+                )
+            else:
+                messages.error(
+                    request,
+                    f"Erro ao atualizar perfil "
+                    f"({resposta_atualizacao.status_code}): "
+                    f"{resposta_atualizacao.text[:300]}"
+                )
+
+            return redirect("meu_perfil")
+
+        # Busca os dados atuais do perfil
         resposta = requests.get(
             url_perfis,
             headers=headers,
@@ -1025,7 +1165,10 @@ def meu_perfil(request):
         )
 
         if resposta.status_code != 200:
-            messages.error(request, "Não foi possível carregar seu perfil.")
+            messages.error(
+                request,
+                "Não foi possível carregar seu perfil."
+            )
             perfil = {}
         else:
             dados = resposta.json()
@@ -1033,15 +1176,15 @@ def meu_perfil(request):
 
         if not perfil:
             messages.error(request, "Perfil não encontrado.")
-            return render(
-                request,
-                "eventos/perfil.html",
-                {"perfil": perfil},
-            )
-    except requests.RequestException:
-        messages.error(request, "Não foi possível conectar ao Supabase.")
+
+    except requests.RequestException as erro:
+        print("ERRO NO PERFIL:", str(erro))
+        messages.error(
+            request,
+            "Não foi possível conectar ao Supabase."
+        )
         perfil = {}
-            
+
     return render(
         request,
         "eventos/perfil.html",
@@ -2927,7 +3070,108 @@ def editar_evento(request, evento_id):
         messages.error(request, "Erro ao conectar ao Supabase.")
         return redirect("gerenciar_eventos")
 
-@exigir_papel("ORGANIZADOR")  
+def _anexar_fotos_participantes(request, headers, inscricoes):
+    ids_participantes = set()
+    emails_participantes = set()
+
+    for inscricao in inscricoes:
+        inscricao["participante_foto_url"] = None
+        participante_id = inscricao.get("participante_id")
+        try:
+            ids_participantes.add(str(uuid.UUID(str(participante_id))))
+        except (ValueError, TypeError, AttributeError):
+            pass
+
+        email = inscricao.get("participante_email")
+        if email:
+            emails_participantes.add(str(email).strip())
+
+    if not ids_participantes and not emails_participantes:
+        if inscricoes:
+            messages.error(
+                request,
+                "As inscrições não incluem dados para localizar as fotos "
+                "dos participantes."
+            )
+        return
+
+    if emails_participantes:
+        emails_formatados = ",".join(
+            '"'
+            + email.replace("\\", "\\\\").replace('"', '\\"')
+            + '"'
+            for email in sorted(emails_participantes)
+        )
+        parametros = {
+            "select": "id,email,foto_url",
+            "email": f"in.({emails_formatados})",
+        }
+    else:
+        parametros = {
+            "select": "id,foto_url",
+            "id": f"in.({','.join(sorted(ids_participantes))})",
+        }
+
+    try:
+        resposta = requests.get(
+            f"{settings.SUPABASE_URL}/rest/v1/perfis",
+            headers=headers,
+            params=parametros,
+            timeout=15,
+        )
+
+        if resposta.status_code != 200:
+            messages.error(
+                request,
+                "Não foi possível carregar as fotos dos participantes."
+            )
+            return
+
+        perfis = resposta.json()
+        if not isinstance(perfis, list):
+            messages.error(
+                request,
+                "A resposta dos perfis dos participantes é inválida."
+            )
+            return
+
+        fotos_por_email = {
+            str(perfil["email"]).strip().casefold(): perfil.get("foto_url")
+            for perfil in perfis
+            if perfil.get("email")
+        }
+        fotos_por_id = {
+            str(perfil["id"]): perfil.get("foto_url")
+            for perfil in perfis
+            if perfil.get("id")
+        }
+
+        for inscricao in inscricoes:
+            email = str(
+                inscricao.get("participante_email") or ""
+            ).strip().casefold()
+            if email in fotos_por_email:
+                inscricao["participante_foto_url"] = fotos_por_email[email]
+                continue
+
+            participante_id = inscricao.get("participante_id")
+            try:
+                participante_id = str(uuid.UUID(str(participante_id)))
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if participante_id in fotos_por_id:
+                inscricao["participante_foto_url"] = fotos_por_id[
+                    participante_id
+                ]
+
+    except requests.RequestException:
+        messages.error(
+            request,
+            "Não foi possível conectar ao Supabase para carregar as fotos."
+        )
+
+
+@exigir_papel("ORGANIZADOR")
 def gerenciar_inscricoes(request):
     acesso = verificar_acesso(request, "ORGANIZADOR")
     if acesso:
@@ -2992,6 +3236,7 @@ def gerenciar_inscricoes(request):
 
         resposta.raise_for_status()
         inscricoes = resposta.json()
+        _anexar_fotos_participantes(request, headers, inscricoes)
 
         for inscricao in inscricoes:
             inscricao["inscrito_em_formatado"] = "Data não disponível"
@@ -3317,6 +3562,7 @@ def gerenciar_certificados_evento(request):
         resposta.raise_for_status()
 
         inscricoes = resposta.json()
+        _anexar_fotos_participantes(request, headers, inscricoes)
 
         # Gerar links temporários para os PDFs existentes
         for inscricao in inscricoes:

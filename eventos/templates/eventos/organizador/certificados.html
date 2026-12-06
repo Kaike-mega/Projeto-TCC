@@ -24,18 +24,29 @@
 
                 <div class="card-certificado-organizador">
 
-                    <div class="dados-certificado">
-                        <h3>{{ inscricao.participante_nome }}</h3>
+                    <div class="identidade-participante-organizador">
+                        <div class="foto-participante-organizador">
+                            {% if inscricao.participante_foto_url %}
+                                <img
+                                    src="{{ inscricao.participante_foto_url }}"
+                                    alt="Foto de {{ inscricao.participante_nome }}"
+                                >
+                            {% endif %}
+                        </div>
 
-                        <p>
-                            <strong>Evento:</strong>
-                            {{ inscricao.evento_titulo }}
-                        </p>
+                        <div class="dados-certificado">
+                            <h3>{{ inscricao.participante_nome }}</h3>
 
-                        <p>
-                            <strong>E-mail:</strong>
-                            {{ inscricao.participante_email|default:"Não informado" }}
-                        </p>
+                            <p>
+                                <strong>Evento:</strong>
+                                {{ inscricao.evento_titulo }}
+                            </p>
+
+                            <p>
+                                <strong>E-mail:</strong>
+                                {{ inscricao.participante_email|default:"Não informado" }}
+                            </p>
+                        </div>
                     </div>
 
                     <div class="acoes-certificado">

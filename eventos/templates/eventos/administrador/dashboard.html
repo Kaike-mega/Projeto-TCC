@@ -8,7 +8,7 @@
 
 <div class="boas-vindas">
     <div>
-        <h2>Bem-vindo à administração!</h2>
+        <h2>Bem-vindo, {{ nome_usuario|default:"administrador" }}!</h2>
         <p>
             Acompanhe os usuários e os eventos cadastrados na plataforma.
         </p>

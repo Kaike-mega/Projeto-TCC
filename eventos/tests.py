@@ -54,6 +54,115 @@ class MessageDisplayTests(TestCase):
         )
 
 
+class DashboardWelcomeTests(TestCase):
+    def test_participant_dashboard_welcomes_user_by_profile_name(self):
+        session = self.client.session
+        session["usuario_id"] = "participant-id"
+        session["papel"] = "PARTICIPANTE"
+        session["supabase_access_token"] = "access-token"
+        session["supabase_expires_at"] = time.time() + 3600
+        session.save()
+
+        registrations_response = Mock()
+        registrations_response.status_code = 200
+        registrations_response.json.return_value = []
+        certificates_response = Mock()
+        certificates_response.status_code = 200
+        certificates_response.json.return_value = []
+        profile_response = Mock()
+        profile_response.status_code = 200
+        profile_response.json.return_value = [
+            {"nome_completo": "Ana Souza"},
+        ]
+        unread_response = Mock()
+        unread_response.headers = {"Content-Range": "*/0"}
+        unread_response.json.return_value = []
+
+        with patch(
+            "eventos.views.requests.get",
+            side_effect=[
+                registrations_response,
+                certificates_response,
+                profile_response,
+                unread_response,
+            ],
+        ):
+            response = self.client.get(reverse("painel_participante"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Bem-vindo, Ana Souza!")
+
+
+class ProfileVisibilityTests(TestCase):
+    def test_profile_photo_is_visible_to_participants_and_organizers(self):
+        photo_url = "https://example.com/profile.png"
+
+        for papel in ("PARTICIPANTE", "ORGANIZADOR"):
+            with self.subTest(papel=papel):
+                session = self.client.session
+                session["usuario_id"] = f"{papel.lower()}-id"
+                session["papel"] = papel
+                session["supabase_access_token"] = "access-token"
+                session["supabase_expires_at"] = time.time() + 3600
+                session.save()
+
+                profile_response = Mock()
+                profile_response.status_code = 200
+                profile_response.json.return_value = [
+                    {
+                        "id": session["usuario_id"],
+                        "nome_completo": "Usuário",
+                        "email": "usuario@example.com",
+                        "foto_url": photo_url,
+                    },
+                ]
+                unread_response = Mock()
+                unread_response.headers = {"Content-Range": "*/0"}
+                unread_response.json.return_value = []
+
+                with patch(
+                    "eventos.views.requests.get",
+                    side_effect=[profile_response, unread_response],
+                ):
+                    response = self.client.get(reverse("meu_perfil"))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'class="foto-perfil"')
+                self.assertContains(response, f'src="{photo_url}"')
+
+    def test_profile_photo_circle_is_shown_when_photo_is_not_set(self):
+        session = self.client.session
+        session["usuario_id"] = "participant-id"
+        session["papel"] = "PARTICIPANTE"
+        session["supabase_access_token"] = "access-token"
+        session["supabase_expires_at"] = time.time() + 3600
+        session.save()
+
+        profile_response = Mock()
+        profile_response.status_code = 200
+        profile_response.json.return_value = [
+            {
+                "id": "participant-id",
+                "nome_completo": "Usuário",
+                "email": "usuario@example.com",
+                "foto_url": None,
+            },
+        ]
+        unread_response = Mock()
+        unread_response.headers = {"Content-Range": "*/0"}
+        unread_response.json.return_value = []
+
+        with patch(
+            "eventos.views.requests.get",
+            side_effect=[profile_response, unread_response],
+        ):
+            response = self.client.get(reverse("meu_perfil"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="foto-perfil"')
+        self.assertNotContains(response, "alt=\"Foto de perfil\"")
+
+
 class NotificationTests(TestCase):
     def test_preferences_page_does_not_create_preferences_on_get(self):
         session = self.client.session
@@ -255,6 +364,8 @@ class OrganizerCertificateLinkTests(TestCase):
                 "arquivo_url": "42/certificate.pdf",
                 "revogado": False,
                 "participante_nome": "Participante",
+                "participante_id": "11111111-1111-4111-8111-111111111111",
+                "participante_email": "participant@example.com",
             },
         ]
         signed_url_response = Mock()
@@ -267,13 +378,18 @@ class OrganizerCertificateLinkTests(TestCase):
         unread_response = Mock()
         unread_response.headers = {"Content-Range": "*/0"}
         unread_response.json.return_value = []
+        profile_response = Mock()
+        profile_response.status_code = 200
+        profile_response.json.return_value = [
+            {"email": "participant@example.com", "foto_url": None},
+        ]
 
         with patch(
             "eventos.views.requests.post",
             side_effect=[certificates_response, signed_url_response],
         ), patch(
             "eventos.views.requests.get",
-            return_value=unread_response,
+            side_effect=[profile_response, unread_response],
         ):
             response = self.client.get(
                 reverse("gerenciar_certificados_evento")
@@ -287,3 +403,54 @@ class OrganizerCertificateLinkTests(TestCase):
                 "object/sign/certificados/42/certificate.pdf?token=abc"
             ),
         )
+
+
+class OrganizerParticipantPhotoTests(TestCase):
+    def test_participant_photos_appear_on_registration_and_certificate_pages(self):
+        session = self.client.session
+        session["usuario_id"] = "organizer-id"
+        session["papel"] = "ORGANIZADOR"
+        session["supabase_access_token"] = "access-token"
+        session["supabase_expires_at"] = time.time() + 3600
+        session.save()
+
+        photo_url = "https://example.com/participant.png"
+        email = "participant@example.com"
+
+        for route_name in (
+            "gerenciar_inscricoes",
+            "gerenciar_certificados_evento",
+        ):
+            with self.subTest(route_name=route_name):
+                registrations_response = Mock()
+                registrations_response.raise_for_status.return_value = None
+                registrations_response.json.return_value = [
+                    {
+                        "inscricao_id": 42,
+                        "participante_id": "11111111-1111-4111-8111-111111111111",
+                        "participante_nome": "Participante",
+                        "participante_email": email,
+                        "evento_titulo": "Evento",
+                        "presenca_confirmada": True,
+                    },
+                ]
+                profiles_response = Mock()
+                profiles_response.status_code = 200
+                profiles_response.json.return_value = [
+                    {"email": email, "foto_url": photo_url},
+                ]
+                unread_response = Mock()
+                unread_response.headers = {"Content-Range": "*/0"}
+                unread_response.json.return_value = []
+
+                with patch(
+                    "eventos.views.requests.post",
+                    return_value=registrations_response,
+                ), patch(
+                    "eventos.views.requests.get",
+                    side_effect=[profiles_response, unread_response],
+                ):
+                    response = self.client.get(reverse(route_name))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, f'src="{photo_url}"')

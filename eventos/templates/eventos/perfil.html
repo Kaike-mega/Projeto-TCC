@@ -34,17 +34,14 @@
     <small>Formatos aceitos: JPG, PNG e WEBP. Limite: 5 MB.</small>
 </div>
 
-{% if perfil.foto_url %}
-    <div class="foto-perfil">
+<div class="foto-perfil">
+    {% if perfil.foto_url %}
         <img
             src="{{ perfil.foto_url }}"
             alt="Foto de perfil"
-            width="120"
-            height="120"
-            style="object-fit: cover; border-radius: 50%;"
         >
-    </div>
-{% endif %}
+    {% endif %}
+</div>
 
             <div class="campo-formulario">
                 <label for="nome">Nome completo</label>

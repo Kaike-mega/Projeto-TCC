@@ -41,7 +41,19 @@
                 <tbody>
                     {% for inscricao in inscricoes %}
                     <tr>
-                        <td>{{ inscricao.participante_nome }}</td>
+                        <td>
+                            <div class="identidade-participante-organizador">
+                                <div class="foto-participante-organizador">
+                                    {% if inscricao.participante_foto_url %}
+                                        <img
+                                            src="{{ inscricao.participante_foto_url }}"
+                                            alt="Foto de {{ inscricao.participante_nome }}"
+                                        >
+                                    {% endif %}
+                                </div>
+                                <span>{{ inscricao.participante_nome }}</span>
+                            </div>
+                        </td>
 
                         <td>{{ inscricao.participante_email|default:"Não informado" }}</td>
 

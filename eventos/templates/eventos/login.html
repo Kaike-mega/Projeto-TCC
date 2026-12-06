@@ -18,7 +18,7 @@
         <section class="painel-apresentacao">
 
             <div class="logo">
-                <span class="logo-quadrado"></span>
+                <img class="logo-quadrado" src="{% static 'eventos/img/iconALKG.png' %}" alt="">
                 <span>ALKG</span>
             </div>
 
@@ -66,21 +66,27 @@
 
                         <label class="perfil participante">
                             <input type="radio" name="perfil" value="PARTICIPANTE" required>
-                            <span class="circulo"></span>
+                            <span class="circulo">
+                                <img src="{% static 'eventos/img/iconP.png' %}" alt="">
+                            </span>
                             <strong>Participante</strong>
                             <small>Descobrir e participar</small>
                         </label>
 
                         <label class="perfil organizador">
                             <input type="radio" name="perfil" value="ORGANIZADOR">
-                            <span class="circulo"></span>
+                            <span class="circulo">
+                                <img src="{% static 'eventos/img/iconO.png' %}" alt="">
+                            </span>
                             <strong>Organizador</strong>
                             <small>Gerenciar eventos</small>
                         </label>
 
                         <label class="perfil administrador">
                             <input type="radio" name="perfil" value="ADMINISTRADOR">
-                            <span class="circulo"></span>
+                            <span class="circulo">
+                                <img src="{% static 'eventos/img/iconA.png' %}" alt="">
+                            </span>
                             <strong>Administrador</strong>
                             <small>Administrar plataforma</small>
                         </label>
